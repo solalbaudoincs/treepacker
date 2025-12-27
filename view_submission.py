@@ -7,6 +7,9 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 import colorsys
 
+import pickle
+import os 
+
 
 class ChristmasTree:
     def __init__(self, x, y, angle):
@@ -69,23 +72,38 @@ def visualize():
 
     problems = sorted(df["problem"].unique())
 
-    # Pre-calculate scores
-    problem_scores = {}
-    total_score = 0
-    print("Calculating scores...")
-    for p in problems:
-        subset = df[df["problem"] == p]
-        polygons = []
-        for _, row in subset.iterrows():
-            tree = ChristmasTree(row["x"], row["y"], row["deg"])
-            polygons.append(tree.polygon)
+    #hash first 10 lines of the csv file
+    hsh = hash(pd.util.hash_pandas_object(df.head(10)).sum())
+    pickle_dump_path = f"submission_cache.pkl"
 
-        if polygons:
-            bounds = unary_union(polygons).bounds
-            side = max(bounds[2] - bounds[0], bounds[3] - bounds[1])
-            score = (side * side) / p
-            problem_scores[p] = (side, score)
-            total_score += score
+    pickle_data =  pickle.load(open(pickle_dump_path, "rb")) if os.path.exists(pickle_dump_path) else None
+    if pickle_data is not None and pickle_data.get("hash") == hsh:
+        problem_scores = pickle_data["problem_scores"]
+        total_score = pickle_data["total_score"]
+        print("Loaded pre-calculated scores from cache.")
+    else:
+        # Pre-calculate scores
+        problem_scores = {}
+        total_score = 0
+        print("Calculating scores...")
+        for p in problems:
+            subset = df[df["problem"] == p]
+            polygons = []
+            for _, row in subset.iterrows():
+                tree = ChristmasTree(row["x"], row["y"], row["deg"])
+                polygons.append(tree.polygon)
+
+            if polygons:
+                bounds = unary_union(polygons).bounds
+                side = max(bounds[2] - bounds[0], bounds[3] - bounds[1])
+                score = (side * side) / p
+                problem_scores[p] = (side, score)
+                total_score += score
+        # Cache the scores
+        pickle.dump(
+            {"hash": hsh, "problem_scores": problem_scores, "total_score": total_score},
+            open(pickle_dump_path, "wb"),
+        )
 
     print(f"Total Score: {total_score:.6f}")
 
@@ -198,6 +216,28 @@ def visualize():
 
     # Initial plot
     update_plot(problems[0])
+
+    # Score distribution plot
+    fig_score, ax_score = plt.subplots(figsize=(10, 4))
+    fig_score.patch.set_facecolor("#0b0b0b")
+    ax_score.set_facecolor("#0b0b0b")
+
+    n_values = sorted(problem_scores.keys())
+    scores = [problem_scores[n][1] for n in n_values]
+
+    ax_score.plot(
+        n_values, scores, marker="o", linestyle="-", color="#2ecc71", markersize=3
+    )
+    ax_score.set_xlabel("n (Problem Number)", color="white")
+    ax_score.set_ylabel("Score", color="white")
+    ax_score.set_title(
+        f"Score Distribution across n (Total: {total_score:.6f})", color="white"
+    )
+    ax_score.grid(True, color="#333333", alpha=0.5)
+    ax_score.tick_params(colors="white")
+    for spine in ax_score.spines.values():
+        spine.set_color("#333333")
+    plt.tight_layout()
 
     print("UI Started. Use the slider to browse problems.")
     plt.show()
