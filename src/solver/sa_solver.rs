@@ -39,6 +39,8 @@ impl < E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer
                     0.9,             // acceptance_smoothing_factor
                     0.8,             // initial_acceptance_rate
                     0.9,             // delta_fitness_smoothing_factor
+                    1000,           // max_steps_without_improvement
+                    0.001,           // min_improvement_ratio
                     eval,
                     neighborhood.clone(),
                     StdRng::from_os_rng(), // Different seed per iteration

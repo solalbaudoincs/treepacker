@@ -35,6 +35,12 @@ pub struct SimulatedAnnealing <E : Evaluator, N : Neighborhood> {
     pub current_fitness_avg: Option<f64>,
 
     pub iteration: usize,
+
+    // Early stopping
+    pub max_steps_without_improvement: usize,
+    pub min_improvement_ratio: f64,
+    pub steps_without_improvement: usize,
+    pub best_fitness: f64,
 }
 
 impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
@@ -45,6 +51,8 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
         acceptance_smoothing_factor: f64,
         initial_acceptance_rate: f64,
         delta_fitness_smoothing_factor: f64,
+        max_steps_without_improvement: usize,
+        min_improvement_ratio: f64,
         eval: E,
         neighborhood: N,
         rng: StdRng,
@@ -65,6 +73,10 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
             delta_fitness_smoothing_factor,
             current_fitness_avg: None,
             iteration: 0,
+            max_steps_without_improvement,
+            min_improvement_ratio,
+            steps_without_improvement: 0,
+            best_fitness: f64::INFINITY,
         }
     }
 
@@ -139,6 +151,19 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
             config = neighbor;
             let current_avg_fitness = self.current_fitness_avg.get_or_insert(neighbor_score);
             *current_avg_fitness = 0.9 * (*current_avg_fitness) + 0.1 * neighbor_score;
+
+            if neighbor_score < self.best_fitness {
+                if neighbor_score < self.best_fitness * (1.0 - self.min_improvement_ratio) {
+                    self.steps_without_improvement = 0;
+                } else {
+                    self.steps_without_improvement += 1;
+                }
+                self.best_fitness = neighbor_score;
+            } else {
+                self.steps_without_improvement += 1;
+            }
+        } else {
+            self.steps_without_improvement += 1;
         }
 
         // Update temperature, either by cooling or by updating the temperature until the initial acceptance rate is reached
@@ -152,7 +177,7 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
     }
 
     pub fn stop_condition_met(&self) -> bool {
-        self.temperature < self.stopping_temperature
+        self.temperature < self.stopping_temperature || self.steps_without_improvement >= self.max_steps_without_improvement
     }
 
     pub fn reset(&mut self) {
@@ -162,13 +187,17 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
         self.avg_delta_fitness = None;
         self.current_fitness_avg = None;
         self.iteration = 0;
+        self.steps_without_improvement = 0;
+        self.best_fitness = f64::INFINITY;
     }
 }
 
 impl<E: Evaluator, N: Neighborhood> Heuristic for SimulatedAnnealing<E, N> {
     fn run(&mut self, config : Configuration) -> Configuration {
         let mut conf_copy = config.clone();
-        while !self.stop_condition_met() {
+        self.best_fitness = self.eval.evaluate(&conf_copy);
+        self.steps_without_improvement = 0;
+        while !self.stop_condition_met() && !self.start_condition_met() {
             conf_copy = self.single_step(conf_copy);
         }
         conf_copy
