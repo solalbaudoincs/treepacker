@@ -1,4 +1,4 @@
-use treepacker::init::{Initializer, RandomInitializer};
+use treepacker::init::RandomInitializer;
 use treepacker::eval::ScoreEvaluator;
 use treepacker::solver::{SimulatedAnnealingSolver, Solver};
 use treepacker::neighborhood::MoveRandomTree;

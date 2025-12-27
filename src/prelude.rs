@@ -152,7 +152,7 @@ impl Configuration {
     }
 
     // Crée un nouvel itérateur basé sur l'état actuel de la configuration
-    pub fn collisions(&self) -> CollisionIterator {
+    pub fn collisions(&self) -> CollisionIterator<'_> {
         CollisionIterator::new(self)
     }
 
