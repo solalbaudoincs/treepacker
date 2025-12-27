@@ -1,4 +1,4 @@
-use treepacker::init::RandomInitializer;
+use treepacker::init::{RandomInitializer, TiledInitializer};
 use treepacker::eval::ScoreEvaluator;
 use treepacker::solver::{SimulatedAnnealingSolver, Solver};
 use treepacker::neighborhood::{MoveRandomTree, RandomNeighborhood, Gravitate,Physics, NeighborhoodRegistry};
@@ -12,9 +12,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         NeighborhoodRegistry::MoveRandomTree(MoveRandomTree),
         NeighborhoodRegistry::Gravitate(Gravitate { strength: 0.5 }),
         NeighborhoodRegistry::Physics(Physics::default()),
-    ], vec![0.4, 0.1, 0.4]);
+    ], vec![0.1, 0.1, 0.9]);
 
-    let configurations = Solver::<ScoreEvaluator, RandomNeighborhood, RandomInitializer>::solve(&mut solver, evaluator, neighborhood);
+    let configurations = Solver::<ScoreEvaluator, RandomNeighborhood, TiledInitializer>::solve(&mut solver, evaluator, neighborhood);
     let mut total_score = 0.0;
     for (i, config) in configurations.iter().enumerate() {
         println!("Configuration {}: {} trees", i, config.forest.len());

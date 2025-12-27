@@ -26,9 +26,9 @@ impl Default for Physics {
         Self {
             steps: 10,
             gravity_strength: 0.05,
-            jitter_intensity: 0.1,
+            jitter_intensity: 0.01,
             push_distance: 0.08,
-            apply_rotation: false,
+            apply_rotation: true,
             rotation_angle: 90.0,
         }
     }
