@@ -33,21 +33,21 @@ impl < E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer
             .map(|&n| {
                 let config = I::initialize(n as usize);
                 let mut heuristic = SimulatedAnnealing::new(
-                    1000.0,          // initial_temperature
-                    0.999,           // cooling_rate
+                    100000.0,          // initial_temperature
+                    0.99999,           // cooling_rate
                     1.0,             // stopping_temperature
-                    0.9,             // acceptance_smoothing_factor
-                    0.8,             // initial_acceptance_rate
-                    0.9,             // delta_fitness_smoothing_factor
-                    1000,           // max_steps_without_improvement
-                    0.001,           // min_improvement_ratio
+                    0.1,             // acceptance_smoothing_factor
+                    0.1,             // initial_acceptance_rate
+                    0.1,             // delta_fitness_smoothing_factor
+                    10000,           // max_steps_without_improvement
+                    0.00001,           // min_improvement_ratio
                     eval,
                     neighborhood.clone(),
                     StdRng::from_os_rng(), // Different seed per iteration
                 );
                 let best_config =heuristic.run(config);
                 let score = best_config.score();
-                pb.println(format!("Iteration {}: Score = {:.2}", n, score));
+                pb.println(format!("N: {} | Iterations: {} | Score = {:.2}", n, heuristic.iteration, score));
                 best_config
             })
             .collect();

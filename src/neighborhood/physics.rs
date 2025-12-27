@@ -24,9 +24,9 @@ pub struct Physics {
 impl Default for Physics {
     fn default() -> Self {
         Self {
-            steps: 10,
-            gravity_strength: 0.05,
-            jitter_intensity: 0.01,
+            steps: 100000,
+            gravity_strength: 0.1,
+            jitter_intensity: 0.1,
             push_distance: 0.08,
             apply_rotation: true,
             rotation_angle: 90.0,

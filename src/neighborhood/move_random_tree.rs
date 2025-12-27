@@ -17,17 +17,21 @@ impl Neighborhood for MoveRandomTree {
             return new_config;
         }
 
-        let side = 1.1 * (new_config.n as f64).sqrt();
+        let side = new_config.square_bounding_box_area().sqrt();
 
         loop {
             let tree_idx = rng.random_range(0..tree_count);
             let old_x = new_config.forest[tree_idx].center_x;
             let old_y = new_config.forest[tree_idx].center_y;
             let old_angle = new_config.forest[tree_idx].angle;
+            
+            let dx = rng.random_range(-side * 0.1..side * 0.1);
+            let dy = rng.random_range(-side * 0.1..side * 0.1);
+            let d_angle = rng.random_range(-10.0..10.0);
 
-            let new_x = rng.random_range(0.0..side);
-            let new_y = rng.random_range(0.0..side);
-            let new_angle = rng.random_range(0.0..360.0);
+            let new_x = (old_x + dx).clamp(0.0, side);
+            let new_y = (old_y + dy).clamp(0.0, side);
+            let new_angle = (old_angle + d_angle) % 360.0;
 
             new_config.update_tree(tree_idx, new_x, new_y, new_angle);
 

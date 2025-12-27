@@ -1,0 +1,38 @@
+use super::Neighborhood;
+use crate::prelude::Configuration;
+use rand::rngs::StdRng;
+use rand::Rng;
+
+#[derive(Copy, Clone)]
+pub struct Slide;
+
+impl Neighborhood for Slide {
+    fn get_neighbor(&mut self, config: &Configuration, rng: &mut StdRng) -> Configuration {
+        let mut new_config = config.clone();
+        if new_config.forest.is_empty() { return new_config; }
+
+        let idx = rng.random_range(0..new_config.forest.len());
+        let tree = new_config.forest[idx].clone();
+        let max_slide = 0.01;
+
+        // Try sliding
+        for _ in 0..10 {
+            let is_x = rng.random_bool(0.5);
+            let delta = rng.random_range(-max_slide..max_slide);
+            
+            let new_x = if is_x { tree.center_x + delta } else { tree.center_x };
+            let new_y = if !is_x { tree.center_y + delta } else { tree.center_y };
+            
+            new_config.update_tree(idx, new_x, new_y, tree.angle);
+            
+            if new_config.check() {
+                return new_config;
+            } else {
+                // Revert
+                new_config.update_tree(idx, tree.center_x, tree.center_y, tree.angle);
+            }
+        }
+        
+        new_config
+    }
+}

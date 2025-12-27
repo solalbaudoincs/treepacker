@@ -14,6 +14,12 @@ mod gravitate;
 pub use gravitate::Gravitate;
 mod physics;
 pub use physics::Physics;
+mod swap_trees;
+pub use swap_trees::SwapTrees;
+mod rotate;
+pub use rotate::Rotate;
+mod slide;
+pub use slide::Slide;
 
 //Meta-neighborhoods
 mod combine;
@@ -28,6 +34,9 @@ pub enum NeighborhoodRegistry {
     CombineNeighborhood(RandomNeighborhood),
     Gravitate(Gravitate),
     Physics(Physics),
+    SwapTrees(SwapTrees),
+    Rotate(Rotate),
+    Slide(Slide),
 }
 
 impl Neighborhood for NeighborhoodRegistry {
@@ -37,6 +46,9 @@ impl Neighborhood for NeighborhoodRegistry {
             NeighborhoodRegistry::CombineNeighborhood(n) => n.get_neighbor(config, rng),
             NeighborhoodRegistry::Gravitate(n) => n.get_neighbor(config, rng),
             NeighborhoodRegistry::Physics(n) => n.get_neighbor(config, rng),
+            NeighborhoodRegistry::SwapTrees(n) => n.get_neighbor(config, rng),
+            NeighborhoodRegistry::Rotate(n) => n.get_neighbor(config, rng),
+            NeighborhoodRegistry::Slide(n) => n.get_neighbor(config, rng),
         }
     }
 }
