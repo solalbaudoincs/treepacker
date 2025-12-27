@@ -12,6 +12,8 @@ mod move_random_tree;
 pub use move_random_tree::MoveRandomTree;
 mod gravitate;
 pub use gravitate::Gravitate;
+mod physics;
+pub use physics::Physics;
 
 //Meta-neighborhoods
 mod combine;
@@ -25,7 +27,7 @@ pub enum NeighborhoodRegistry {
     MoveRandomTree(MoveRandomTree),
     CombineNeighborhood(RandomNeighborhood),
     Gravitate(Gravitate),
-
+    Physics(Physics),
 }
 
 impl Neighborhood for NeighborhoodRegistry {
@@ -34,6 +36,7 @@ impl Neighborhood for NeighborhoodRegistry {
             NeighborhoodRegistry::MoveRandomTree(n) => n.get_neighbor(config, rng),
             NeighborhoodRegistry::CombineNeighborhood(n) => n.get_neighbor(config, rng),
             NeighborhoodRegistry::Gravitate(n) => n.get_neighbor(config, rng),
+            NeighborhoodRegistry::Physics(n) => n.get_neighbor(config, rng),
         }
     }
 }

@@ -1,7 +1,7 @@
 use treepacker::init::RandomInitializer;
 use treepacker::eval::ScoreEvaluator;
 use treepacker::solver::{SimulatedAnnealingSolver, Solver};
-use treepacker::neighborhood::{MoveRandomTree, RandomNeighborhood, Gravitate, NeighborhoodRegistry};
+use treepacker::neighborhood::{MoveRandomTree, RandomNeighborhood, Gravitate,Physics, NeighborhoodRegistry};
 
 use treepacker::prelude::Submission;
 
@@ -11,7 +11,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let neighborhood = RandomNeighborhood::new(vec![
         NeighborhoodRegistry::MoveRandomTree(MoveRandomTree),
         NeighborhoodRegistry::Gravitate(Gravitate { strength: 0.5 }),
-    ], vec![0.3, 0.7]);
+        NeighborhoodRegistry::Physics(Physics::default()),
+    ], vec![0.4, 0.1, 0.4]);
 
     let configurations = Solver::<ScoreEvaluator, RandomNeighborhood, RandomInitializer>::solve(&mut solver, evaluator, neighborhood);
     let mut total_score = 0.0;
@@ -23,5 +24,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
     println!("Total Score: {}", total_score);
     let submission = Submission::new(configurations);
-    submission.save_csv("submission.json")
+    submission.save_csv("submission.csv")
 }
