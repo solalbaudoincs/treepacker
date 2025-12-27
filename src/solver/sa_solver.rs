@@ -19,7 +19,7 @@ pub struct SimulatedAnnealingSolver;
 impl < E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer > Solver<E, N, I> for SimulatedAnnealingSolver {
     fn solve(&mut self, eval: E, neighborhood: N) -> Vec<Configuration> {
         println!("Starting Simulated Annealing Solver...");
-        let iterations = (1..200).collect::<Vec<_>>();
+        let iterations = (1..201).collect::<Vec<_>>();
         let pb = ProgressBar::new(iterations.len() as u64);
         
         let solutions: Vec<Configuration> = iterations
