@@ -3,7 +3,9 @@ use treepacker::eval::ScoreEvaluator;
 use treepacker::solver::{SimulatedAnnealingSolver, Solver};
 use treepacker::neighborhood::MoveRandomTree;
 
-fn main() {
+use treepacker::prelude::Submission;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut solver = SimulatedAnnealingSolver{};
     let evaluator = ScoreEvaluator{};
     let neighborhood = MoveRandomTree{};
@@ -17,4 +19,6 @@ fn main() {
         total_score += score;
 }
     println!("Total Score: {}", total_score);
+    let submission = Submission::new(configurations);
+    submission.save_csv("submission.json")
 }
