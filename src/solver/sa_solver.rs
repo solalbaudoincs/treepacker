@@ -21,10 +21,15 @@ impl < E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer
         println!("Starting Simulated Annealing Solver...");
         let iterations = (1..201).collect::<Vec<_>>();
         let pb = ProgressBar::new(iterations.len() as u64);
-        
+        pb.set_style(
+            indicatif::ProgressStyle::with_template(
+                "[{elapsed_precise}] [{bar:75.cyan/blue}] {pos:>7}/{len:7} {msg}",
+            )
+            .unwrap()
+        );
         let solutions: Vec<Configuration> = iterations
             .par_iter()
-            .progress_with(pb)
+            .progress_with(pb.clone())
             .map(|&n| {
                 let config = I::initialize(n as usize);
                 let mut heuristic = SimulatedAnnealing::new(
@@ -35,10 +40,13 @@ impl < E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer
                     0.8,             // initial_acceptance_rate
                     0.9,             // delta_fitness_smoothing_factor
                     eval,
-                    neighborhood,
+                    neighborhood.clone(),
                     StdRng::from_os_rng(), // Different seed per iteration
                 );
-                heuristic.run(config)
+                let best_config =heuristic.run(config);
+                let score = best_config.score();
+                pb.println(format!("Iteration {}: Score = {:.2}", n, score));
+                best_config
             })
             .collect();
 

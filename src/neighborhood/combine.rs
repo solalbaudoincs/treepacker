@@ -1,0 +1,37 @@
+
+use rand::Rng;
+use super::{Neighborhood,NeighborhoodRegistry};
+
+
+#[derive(Clone)]
+pub struct RandomNeighborhood {
+    neighborhoods : Vec<NeighborhoodRegistry>,
+    probabilities : Vec<f64>,
+}
+
+
+
+impl RandomNeighborhood {
+    pub fn new(neighborhoods: Vec<NeighborhoodRegistry>, probabilities: Vec<f64>) -> Self {
+        assert_eq!(neighborhoods.len(), probabilities.len(), "Neighborhoods and probabilities must have the same length");
+        let prob_sum: f64 = probabilities.iter().sum();
+        let normalized_probs: Vec<f64> = probabilities.iter().map(|&p| p / prob_sum).collect();
+        RandomNeighborhood { neighborhoods, probabilities: normalized_probs }
+    }
+}
+
+impl Neighborhood for RandomNeighborhood {
+    fn get_neighbor(&mut self, config: &crate::prelude::Configuration, rng: &mut rand::rngs::StdRng) -> crate::prelude::Configuration {
+        let choice: f64 = rng.random_range(0.0..1.0);
+        let mut cumulative_prob = 0.0;
+        for (i, &prob) in self.probabilities.iter().enumerate() {
+            cumulative_prob += prob;
+            if choice <= cumulative_prob {
+                return (self.neighborhoods[i]).get_neighbor(config, rng);
+            }
+        }
+        println!("WARNING: Probabilities do not sum to 1.0, defaulting to random neighborhood.");
+        let idx = rng.random_range(0..(self.neighborhoods.len()));
+        (self.neighborhoods[idx]).get_neighbor(config, rng)         //
+    }
+}

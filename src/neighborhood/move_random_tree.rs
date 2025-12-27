@@ -10,7 +10,7 @@ pub struct MoveRandomTree;
 
 
 impl Neighborhood for MoveRandomTree {
-    fn get_neighbor(&self, config: &Configuration, rng: &mut StdRng) -> Configuration {
+    fn get_neighbor(&mut self, config: &Configuration, rng: &mut StdRng) -> Configuration {
         let mut new_config = config.clone();
         let tree_count = new_config.forest.len();
         if tree_count == 0 {

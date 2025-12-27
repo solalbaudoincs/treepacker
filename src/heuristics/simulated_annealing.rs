@@ -7,7 +7,6 @@ use crate::neighborhood::Neighborhood;
 use rand::rngs::StdRng;
 use rand::Rng;
 
-const WARM_UP_SAMPLE_SIZE: i32 = 100;
 
 #[derive(Clone)]
 pub struct SimulatedAnnealing <E : Evaluator, N : Neighborhood> {
@@ -89,12 +88,10 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
         // Update temperature based on average delta fitness and average acceptance probability
         if let (Some(avg_delta), Some(avg_rate)) =
             (self.avg_delta_fitness, self.avg_acceptance_rate)
-        {
-            if avg_rate > 0.0 && avg_rate < 1.0 {
+            && avg_rate > 0.0 && avg_rate < 1.0 {
                 let new_temp = -avg_delta / avg_rate.ln();
                 self.temperature = new_temp.max(self.temperature);
             }
-        }
     }
 
     pub fn start_condition_met(&mut self) -> bool {
