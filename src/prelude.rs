@@ -1,4 +1,4 @@
-use geo::{BoundingRect, Intersects, LineString, Polygon, Rotate, Translate, unary_union, coord};
+use geo::{BoundingRect, Intersects, LineString, Polygon, Rotate, Translate, coord};
 use rstar::{AABB, RTree, RTreeObject};
 use serde::Serialize;
 use std::{error::Error, f64::INFINITY};
@@ -57,18 +57,18 @@ impl ChristmasTree {
 // --- WRAPPER POUR RSTAR ---
 
 #[derive(Clone, Debug)]
-struct TreeWrapper {
-    index: usize,
-    polygon: Polygon<f64>,
-    envelope: AABB<[f64; 2]>,
+pub struct TreeWrapper {
+    pub index: usize,
+    pub polygon: Polygon<f64>,
+    pub envelope: AABB<[f64; 2]>,
 }
 
 impl TreeWrapper {
     fn new(index: usize, polygon: Polygon<f64>) -> Self {
         let rect = polygon.bounding_rect().expect("Polygon should have a bounding rect");
         let envelope = AABB::from_corners(
-            [rect.min().x, rect.min().y],
-            [rect.max().x, rect.max().y],
+            [rect.min().x - 1e-9, rect.min().y - 1e-9],
+            [rect.max().x + 1e-9, rect.max().y + 1e-9],
         );
         Self { index, polygon, envelope }
     }
@@ -93,6 +93,7 @@ impl PartialEq for TreeWrapper {
 pub struct Configuration {
     pub forest: Vec<ChristmasTree>,
     pub n: usize,
+    pub wrappers: Vec<TreeWrapper>,
     rtree: RTree<TreeWrapper>, 
 }
 
@@ -103,11 +104,12 @@ impl Configuration {
             .map(|(i, tree)| TreeWrapper::new(i, tree.get_polygon()))
             .collect();
         
-        let rtree = RTree::bulk_load(wrappers);
+        let rtree = RTree::bulk_load(wrappers.clone());
 
         Self {
             forest,
             n,
+            wrappers,
             rtree,
         }
     }
@@ -115,36 +117,47 @@ impl Configuration {
     /// Modifie un arbre et met à jour le R-Tree incrémentalement.
     /// C'est beaucoup plus rapide que de tout reconstruire.
     pub fn update_tree(&mut self, index: usize, new_x: f64, new_y: f64, new_angle: f64) {
-        // 1. Récupérer l'ancienne version pour construire le wrapper à supprimer
-        let old_poly = self.forest[index].get_polygon();
-        let old_wrapper = TreeWrapper::new(index, old_poly);
-
-        // 2. Supprimer l'ancien wrapper du RTree
+        // 1. Récupérer l'ancienne version pour la supprimer du RTree
+        let old_wrapper = self.wrappers[index].clone();
         self.rtree.remove(&old_wrapper);
 
-        //2. maj forest
+        // 2. Mettre à jour la forêt
         self.forest[index].center_x = new_x;
         self.forest[index].center_y = new_y;
         self.forest[index].angle = new_angle;
 
-        // 4. swap le nouveau wrapper
+        // 3. Créer le nouveau wrapper et l'insérer
         let new_poly = self.forest[index].get_polygon();
         let new_wrapper = TreeWrapper::new(index, new_poly);
+        self.wrappers[index] = new_wrapper.clone();
         self.rtree.insert(new_wrapper);
     }
 
-    pub fn square_bounding_box_area(&self) -> f64 {
-        let polygons: Vec<Polygon<f64>> = self.forest.iter().map(|t| t.get_polygon()).collect();
-        let union = unary_union(&polygons);
+    pub fn bounding_box_dimensions(&self) -> (f64, f64) {
+        let mut min_x = f64::INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
 
-        if let Some(bounding_rect) = union.bounding_rect() {
-            let width = bounding_rect.max().x - bounding_rect.min().x;
-            let height = bounding_rect.max().y - bounding_rect.min().y;
-            let side = width.max(height);
-            side * side
-        } else {
-            0.0
+        for wrapper in self.rtree.iter() {
+            let envelope = wrapper.envelope();
+            min_x = min_x.min(envelope.lower()[0]);
+            min_y = min_y.min(envelope.lower()[1]);
+            max_x = max_x.max(envelope.upper()[0]);
+            max_y = max_y.max(envelope.upper()[1]);
         }
+
+        if min_x == f64::INFINITY {
+            (0.0, 0.0)
+        } else {
+            (max_x - min_x, max_y - min_y)
+        }
+    }
+
+    pub fn square_bounding_box_area(&self) -> f64 {
+        let (width, height) = self.bounding_box_dimensions();
+        let side = width.max(height);
+        side * side
     }
 
     pub fn check(&self) -> bool {
@@ -188,13 +201,12 @@ impl<'a> CollisionIterator<'a> {
 
     fn load_candidates(&mut self) {
         if self.outer_idx < self.config.forest.len() {
-            
-            let poly = self.config.forest[self.outer_idx].get_polygon();
-            let wrapper = TreeWrapper::new(self.outer_idx, poly);
+            let wrapper = &self.config.wrappers[self.outer_idx];
+            let envelope = wrapper.envelope();
 
             // On cherche dans le RTree stocké dans config
             let candidates: Vec<&TreeWrapper> = self.config.rtree
-                .locate_in_envelope(&wrapper.envelope)
+                .locate_in_envelope_intersecting(&envelope)
                 .collect();
             
             self.inner_candidates = candidates.into_iter();
@@ -211,7 +223,7 @@ impl<'a> Iterator for CollisionIterator<'a> {
             if let Some(candidate) = self.inner_candidates.next() {
                 // On ne vérifie que si l'index est supérieur pour éviter doublons et self-check
                 if candidate.index > self.outer_idx {
-                    let current_poly = self.config.forest[self.outer_idx].get_polygon();
+                    let current_poly = &self.config.wrappers[self.outer_idx].polygon;
                     
                     if current_poly.intersects(&candidate.polygon) {
                         return Some((self.outer_idx, candidate.index));
@@ -255,6 +267,7 @@ impl Submission {
 
 
         for (problem_idx, config) in self.0.iter().enumerate() {
+            
             for (tree_idx, tree) in config.forest.iter().enumerate() {
                 wtr.serialize(SubmisionRecord {
                     id: format!("{:03}_{}", problem_idx + 1, tree_idx),
