@@ -6,3 +6,4 @@ submissions_cache
 .vscode
 submission.csv
 submission_cache.csv
+submission_cache.pkl
