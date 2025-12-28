@@ -15,7 +15,7 @@ impl Neighborhood for SwapTrees {
         }
 
         // Try to swap two trees
-        for _ in 0..20 {
+        for _ in 0..10 {
             let i = rng.random_range(0..n);
             let j = rng.random_range(0..n);
             if i == j { continue; }
@@ -37,5 +37,8 @@ impl Neighborhood for SwapTrees {
         }
         
         new_config
+    }
+    fn name(&self) -> String {
+        String::from("SwapTrees")
     }
 }

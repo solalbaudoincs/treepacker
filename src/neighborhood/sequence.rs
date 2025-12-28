@@ -24,4 +24,7 @@ impl Neighborhood for SequenceNeighborhood {
         self.idx += 1;
         (self.neighborhoods[idx]).get_neighbor(config, rng)         //
     }
+    fn name(&self) -> String {
+        String::from("SequenceNeighborhood")
+    }
 }

@@ -26,8 +26,14 @@ impl Neighborhood for Gravitate {
             let move_y = (dy / dist) * move_dist;
             
             new_config.update_tree(idx, tree.center_x + move_x, tree.center_y + move_y, tree.angle);
+            if !new_config.check() {
+                // Revert
+                new_config.update_tree(idx, tree.center_x, tree.center_y, tree.angle);
+            } 
         }
-
         new_config
+    }
+    fn name(&self) -> String {
+        String::from("Gravitate")
     }
 }

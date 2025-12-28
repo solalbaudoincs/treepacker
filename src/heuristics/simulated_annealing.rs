@@ -12,7 +12,6 @@ use rand::Rng;
 pub struct SimulatedAnnealing <E : Evaluator, N : Neighborhood> {
     pub initial_temperature: f64,
     pub cooling_rate: f64,
-    pub stopping_temperature: f64,
     pub temperature: f64,
 
     pub eval : E,
@@ -27,6 +26,9 @@ pub struct SimulatedAnnealing <E : Evaluator, N : Neighborhood> {
     pub initial_acceptance_rate: f64,
     pub has_attained_initial_rate: bool,
 
+    // Desired stopping acceptance probability
+    pub stopping_probability: f64,
+
     // Average change in fitness when accepting a worse solution
     pub avg_delta_fitness: Option<f64>,
     pub delta_fitness_smoothing_factor: f64,
@@ -36,33 +38,34 @@ pub struct SimulatedAnnealing <E : Evaluator, N : Neighborhood> {
 
     pub iteration: usize,
 
-    // Early stopping
-    pub max_steps_without_improvement: usize,
-    pub min_improvement_ratio: f64,
-    pub steps_without_improvement: usize,
+    // Fixed iteration count
+    pub max_iterations: usize,
+
     pub best_config: Option<Configuration>,
     pub best_fitness: f64,
+
+    pub current_score: Option<f64>,
 }
 
 impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
     pub fn new(
         initial_temperature: f64,
-        cooling_rate: f64,
-        stopping_temperature: f64,
         acceptance_smoothing_factor: f64,
         initial_acceptance_rate: f64,
+        stopping_probability: f64,
         delta_fitness_smoothing_factor: f64,
-        max_steps_without_improvement: usize,
-        min_improvement_ratio: f64,
+        max_iterations: usize,
         eval: E,
         neighborhood: N,
         rng: StdRng,
     ) -> Self {
+        // Cooling rate will be calculated once we know the initial temperature from warming phase
+        // For now, set a placeholder that will be updated
         SimulatedAnnealing {
             initial_temperature,
-            cooling_rate,
-            stopping_temperature,
+            cooling_rate: 1.0, // Will be calculated after warming phase
             temperature: initial_temperature,
+            max_iterations,
             eval,
             neighborhood,
             rng,
@@ -70,15 +73,31 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
             acceptance_smoothing_factor,
             initial_acceptance_rate,
             has_attained_initial_rate: false,
+            stopping_probability,
             avg_delta_fitness: None,
             delta_fitness_smoothing_factor,
             current_fitness_avg: None,
             iteration: 0,
-            max_steps_without_improvement,
-            min_improvement_ratio,
-            steps_without_improvement: 0,
             best_config: None,
             best_fitness: f64::INFINITY,
+            current_score: None,
+        }
+    }
+
+    /// Calculate the cooling rate needed to reach the stopping probability in max_iterations
+    pub fn calculate_cooling_rate(&self) -> f64 {
+        if let Some(avg_delta) = self.avg_delta_fitness {
+            // T_stop = -avg_delta / ln(stopping_probability)
+            let t_stop = -avg_delta / self.stopping_probability.ln();
+            // cooling_rate = (T_stop / T_initial)^(1/max_iterations)
+            let ratio = t_stop / self.temperature;
+            if ratio > 0.0 && ratio < 1.0 {
+                ratio.powf(1.0 / self.max_iterations as f64)
+            } else {
+                0.99 // Fallback to a reasonable default
+            }
+        } else {
+            0.99 // Fallback before we have delta fitness data
         }
     }
 
@@ -135,13 +154,14 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
 
     pub fn single_step(&mut self, mut config: Configuration) -> Configuration {
         let neighbor = self.neighborhood.get_neighbor(&config, &mut self.rng);
-        let current_score = self.eval.evaluate(&config);
+
+        let current_score = self.current_score.get_or_insert_with(|| self.eval.evaluate(&config));
         let neighbor_score = self.eval.evaluate(&neighbor);
 
-        let accept_prob = Self::acceptance_probability(current_score, neighbor_score, self.temperature);
+        let accept_prob = Self::acceptance_probability(*current_score, neighbor_score, self.temperature);
         
         Self::update_avg_acceptance_rate(
-            neighbor_score < current_score, 
+            neighbor_score < *current_score, 
             accept_prob, 
             &mut self.avg_acceptance_rate, 
             self.acceptance_smoothing_factor
@@ -151,47 +171,43 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
 
         if u < accept_prob {
             config = neighbor;
+            self.current_score = Some(neighbor_score);
             let current_avg_fitness = self.current_fitness_avg.get_or_insert(neighbor_score);
             *current_avg_fitness = 0.9 * (*current_avg_fitness) + 0.1 * neighbor_score;
 
             if neighbor_score < self.best_fitness {
-                if neighbor_score < self.best_fitness * (1.0 - self.min_improvement_ratio) {
-                    self.steps_without_improvement = 0;
-                    self.best_config = Some(config.clone());
-                } else {
-                    self.steps_without_improvement += 1;
-                }
+                self.best_config = Some(config.clone());
                 self.best_fitness = neighbor_score;
-            } else {
-                self.steps_without_improvement += 1;
             }
-        } else {
-            self.steps_without_improvement += 1;
         }
 
         // Update temperature, either by cooling or by updating the temperature until the initial acceptance rate is reached
         if self.start_condition_met() {
+            // On first iteration after warming, calculate the cooling rate
+            if self.iteration == 0 {
+                self.cooling_rate = self.calculate_cooling_rate();
+            }
             self.temperature *= self.cooling_rate;
             self.iteration += 1;
         } else {
-            self.steps_without_improvement = 0;
-            self.update_temperature(current_score, neighbor_score);
+            let cur_score = *self.current_score.as_ref().unwrap();
+            self.update_temperature(cur_score, neighbor_score);
         }
         config
     }
 
     pub fn stop_condition_met(&self) -> bool {
-        self.temperature < self.stopping_temperature || self.steps_without_improvement >= self.max_steps_without_improvement
+        self.iteration >= self.max_iterations
     }
 
     pub fn reset(&mut self) {
         self.temperature = self.initial_temperature;
+        self.cooling_rate = 1.0;
         self.avg_acceptance_rate = None;
         self.has_attained_initial_rate = false;
         self.avg_delta_fitness = None;
         self.current_fitness_avg = None;
         self.iteration = 0;
-        self.steps_without_improvement = 0;
         self.best_fitness = f64::INFINITY;
     }
 }
@@ -199,9 +215,11 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
 impl<E: Evaluator, N: Neighborhood> Heuristic for SimulatedAnnealing<E, N> {
     fn run(&mut self, config : Configuration) -> Configuration {
         let mut conf_copy = config.clone();
-        self.best_fitness = self.eval.evaluate(&conf_copy);
-        self.steps_without_improvement = 0;
-        while !self.stop_condition_met()  {
+        self.best_config = Some(config.clone());
+        let initial_score = self.eval.evaluate(&conf_copy);
+        self.best_fitness = initial_score;
+        self.current_score = Some(initial_score);
+        while !self.stop_condition_met() {
             conf_copy = self.single_step(conf_copy);
         }
         self.best_config.clone().unwrap_or(conf_copy)

@@ -4,18 +4,20 @@ use super::{Neighborhood,NeighborhoodRegistry};
 
 
 #[derive(Clone)]
-pub struct RandomNeighborhood {
-    neighborhoods : Vec<NeighborhoodRegistry>,
-    probabilities : Vec<f64>,
+pub struct RandomNeighborhood
+{
+    neighborhoods: Vec<NeighborhoodRegistry>,
+    probabilities: Vec<f64>,
 }
 
 
 
 impl RandomNeighborhood {
-    pub fn new(neighborhoods: Vec<NeighborhoodRegistry>, probabilities: Vec<f64>) -> Self {
-        assert_eq!(neighborhoods.len(), probabilities.len(), "Neighborhoods and probabilities must have the same length");
+    pub fn new(params: Vec<(NeighborhoodRegistry, f64)>) -> Self {
+        let probabilities: Vec<f64>  = params.iter().map(|&(_, p)| p).collect();
         let prob_sum: f64 = probabilities.iter().sum();
         let normalized_probs: Vec<f64> = probabilities.iter().map(|&p| p / prob_sum).collect();
+        let neighborhoods: Vec<NeighborhoodRegistry> = params.into_iter().map(|(n, _)| n).collect();
         RandomNeighborhood { neighborhoods, probabilities: normalized_probs }
     }
 }
@@ -33,5 +35,8 @@ impl Neighborhood for RandomNeighborhood {
         println!("WARNING: Probabilities do not sum to 1.0, defaulting to random neighborhood.");
         let idx = rng.random_range(0..(self.neighborhoods.len()));
         (self.neighborhoods[idx]).get_neighbor(config, rng)         //
+    }
+    fn name(&self) -> String {
+        String::from("RandomNeighborhood")
     }
 }

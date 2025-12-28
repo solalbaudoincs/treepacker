@@ -33,4 +33,7 @@ impl Neighborhood for Rotate {
         
         new_config
     }
+    fn name(&self) -> String {
+        String::from("Rotate")
+    }
 }

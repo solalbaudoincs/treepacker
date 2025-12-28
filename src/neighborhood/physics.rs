@@ -24,7 +24,7 @@ pub struct Physics {
 impl Default for Physics {
     fn default() -> Self {
         Self {
-            steps: 100000,
+            steps: 10,
             gravity_strength: 0.1,
             jitter_intensity: 0.1,
             push_distance: 0.08,
@@ -147,7 +147,7 @@ impl Physics {
                 let dist_sq = dx * dx + dy * dy;
 
                 // Only check nearby trees (optimization)
-                if dist_sq < 2.5 {
+                if dist_sq < 4.0 {
                     if polygons[i].intersects(&polygons[j]) {
                         let dist = dist_sq.sqrt().max(0.001);
                         
@@ -237,5 +237,8 @@ impl Neighborhood for Physics {
 
         // Build the new configuration
         Configuration::new(forest, config.n)
+    }
+    fn name(&self) -> String {
+        String::from("Physics")
     }
 }

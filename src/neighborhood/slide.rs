@@ -26,7 +26,7 @@ impl Neighborhood for Slide {
             new_config.update_tree(idx, new_x, new_y, tree.angle);
             
             if new_config.check() {
-                return new_config;
+               break;
             } else {
                 // Revert
                 new_config.update_tree(idx, tree.center_x, tree.center_y, tree.angle);
@@ -34,5 +34,8 @@ impl Neighborhood for Slide {
         }
         
         new_config
+    }
+    fn name(&self) -> String {
+        String::from("Slide")
     }
 }

@@ -19,7 +19,7 @@ impl Neighborhood for MoveRandomTree {
 
         let side = new_config.square_bounding_box_area().sqrt();
 
-        loop {
+        for _ in 0..10 {
             let tree_idx = rng.random_range(0..tree_count);
             let old_x = new_config.forest[tree_idx].center_x;
             let old_y = new_config.forest[tree_idx].center_y;
@@ -36,11 +36,15 @@ impl Neighborhood for MoveRandomTree {
             new_config.update_tree(tree_idx, new_x, new_y, new_angle);
 
             if new_config.check() {
-                return new_config;
+                break ;
             } else {
                 // Revert
                 new_config.update_tree(tree_idx, old_x, old_y, old_angle);
             }
         }
+        new_config
+    }
+    fn name(&self) -> String {
+        String::from("MoveRandomTree")
     }
 }
