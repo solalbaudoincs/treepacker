@@ -1,21 +1,22 @@
 use super::Heuristic;
 
-use crate::prelude::{Configuration};
 use crate::eval::Evaluator;
 use crate::neighborhood::Neighborhood;
+use crate::prelude::Configuration;
 
-use rand::rngs::StdRng;
 use rand::Rng;
+use rand::rngs::StdRng;
 
+use coarse_prof::profile;
 
 #[derive(Clone)]
-pub struct SimulatedAnnealing <E : Evaluator, N : Neighborhood> {
+pub struct SimulatedAnnealing<E: Evaluator, N: Neighborhood> {
     pub initial_temperature: f64,
     pub cooling_rate: f64,
     pub temperature: f64,
 
-    pub eval : E,
-    pub neighborhood : N, 
+    pub eval: E,
+    pub neighborhood: N,
     pub rng: StdRng,
 
     // Average acceptance rate of worse solutions
@@ -102,7 +103,10 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
     }
 
     pub fn update_avg_acceptance_rate(
-        accepted: bool, probability: f64, avg_acceptance_rate: &mut Option<f64>, acceptance_smoothing_factor: f64
+        accepted: bool,
+        probability: f64,
+        avg_acceptance_rate: &mut Option<f64>,
+        acceptance_smoothing_factor: f64,
     ) {
         let current_rate = if accepted { 1.0 } else { probability };
 
@@ -113,18 +117,21 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
 
     pub fn update_temperature(&mut self, current_score: f64, neighbor_score: f64) {
         let delta = (neighbor_score - current_score).abs();
-        
+
         // Update average delta fitness
         let avg = self.avg_delta_fitness.get_or_insert(delta);
-        *avg = self.delta_fitness_smoothing_factor * (*avg) + (1.0 - self.delta_fitness_smoothing_factor) * delta;
+        *avg = self.delta_fitness_smoothing_factor * (*avg)
+            + (1.0 - self.delta_fitness_smoothing_factor) * delta;
 
         // Update temperature based on average delta fitness and average acceptance probability
         if let (Some(avg_delta), Some(avg_rate)) =
             (self.avg_delta_fitness, self.avg_acceptance_rate)
-            && avg_rate > 0.0 && avg_rate < 1.0 {
-                let new_temp = -avg_delta / avg_rate.ln();
-                self.temperature = new_temp.max(self.temperature);
-            }
+            && avg_rate > 0.0
+            && avg_rate < 1.0
+        {
+            let new_temp = -avg_delta / avg_rate.ln();
+            self.temperature = new_temp.max(self.temperature);
+        }
     }
 
     pub fn start_condition_met(&mut self) -> bool {
@@ -153,20 +160,32 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
     }
 
     pub fn single_step(&mut self, mut config: Configuration) -> Configuration {
-        let neighbor = self.neighborhood.get_neighbor(&config, &mut self.rng);
+        profile!("SA::single_step");
 
-        let current_score = self.current_score.get_or_insert_with(|| self.eval.evaluate(&config));
-        let neighbor_score = self.eval.evaluate(&neighbor);
+        let neighbor = {
+            profile!("get_neighbor");
+            self.neighborhood.get_neighbor(&config, &mut self.rng)
+        };
 
-        let accept_prob = Self::acceptance_probability(*current_score, neighbor_score, self.temperature);
-        
+        let current_score = self.current_score.get_or_insert_with(|| {
+            profile!("evaluate");
+            self.eval.evaluate(&config)
+        });
+        let neighbor_score = {
+            profile!("evaluate");
+            self.eval.evaluate(&neighbor)
+        };
+
+        let accept_prob =
+            Self::acceptance_probability(*current_score, neighbor_score, self.temperature);
+
         Self::update_avg_acceptance_rate(
-            neighbor_score < *current_score, 
-            accept_prob, 
-            &mut self.avg_acceptance_rate, 
-            self.acceptance_smoothing_factor
+            neighbor_score < *current_score,
+            accept_prob,
+            &mut self.avg_acceptance_rate,
+            self.acceptance_smoothing_factor,
         );
-        
+
         let u: f64 = self.rng.random_range(0.0..1.0);
 
         if u < accept_prob {
@@ -213,7 +232,7 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
 }
 
 impl<E: Evaluator, N: Neighborhood> Heuristic for SimulatedAnnealing<E, N> {
-    fn run(&mut self, config : Configuration) -> Configuration {
+    fn run(&mut self, config: Configuration) -> Configuration {
         let mut conf_copy = config.clone();
         self.best_config = Some(config.clone());
         let initial_score = self.eval.evaluate(&conf_copy);
@@ -225,4 +244,3 @@ impl<E: Evaluator, N: Neighborhood> Heuristic for SimulatedAnnealing<E, N> {
         self.best_config.clone().unwrap_or(conf_copy)
     }
 }
-

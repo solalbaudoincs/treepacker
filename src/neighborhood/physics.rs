@@ -1,5 +1,6 @@
 use super::Neighborhood;
 use crate::prelude::Configuration;
+use coarse_prof::profile;
 use geo::Intersects;
 use rand::prelude::*;
 
@@ -110,7 +111,12 @@ impl Physics {
     }
 
     /// Apply random jitter to all trees
-    fn apply_jitter(&self, forest: &mut [crate::prelude::ChristmasTree], rng: &mut StdRng, intensity: f64) {
+    fn apply_jitter(
+        &self,
+        forest: &mut [crate::prelude::ChristmasTree],
+        rng: &mut StdRng,
+        intensity: f64,
+    ) {
         for tree in forest.iter_mut() {
             tree.center_x += rng.random_range(-intensity..intensity);
             tree.center_y += rng.random_range(-intensity..intensity);
@@ -150,7 +156,7 @@ impl Physics {
                 if dist_sq < 4.0 {
                     if polygons[i].intersects(&polygons[j]) {
                         let dist = dist_sq.sqrt().max(0.001);
-                        
+
                         // Push trees apart
                         forest[i].center_x += (dx / dist) * self.push_distance;
                         forest[i].center_y += (dy / dist) * self.push_distance;
@@ -180,9 +186,12 @@ impl Physics {
 impl Neighborhood for Physics {
     fn get_neighbor(&mut self, config: &Configuration, rng: &mut StdRng) -> Configuration {
         // Work with a mutable copy of the forest
-        let mut forest = config.forest.clone();
+        let mut forest = {
+            profile!("Physics::clone");
+            config.forest.clone()
+        };
         let n = forest.len();
-        
+
         if n == 0 {
             return config.clone();
         }
@@ -192,6 +201,7 @@ impl Neighborhood for Physics {
 
         // Apply rotation if enabled
         if self.apply_rotation && rng.random_bool(0.3) {
+            profile!("Physics::apply_rotation");
             self.apply_rotation(&mut forest);
         }
 
@@ -199,17 +209,29 @@ impl Neighborhood for Physics {
         let mut intensity = self.jitter_intensity;
         for _step in 0..self.steps {
             // Apply gravity towards origin
-            self.apply_gravity(&mut forest);
+            {
+                profile!("Physics::apply_gravity");
+                self.apply_gravity(&mut forest);
+            }
 
             // Apply jitter
-            self.apply_jitter(&mut forest, rng, intensity);
+            {
+                profile!("Physics::apply_jitter");
+                self.apply_jitter(&mut forest, rng, intensity);
+            }
 
             // Clamp to bounding box
-            self.clamp_to_box(&mut forest, side);
+            {
+                profile!("Physics::clamp_to_box");
+                self.clamp_to_box(&mut forest, side);
+            }
 
             // Resolve collisions multiple times
             for _ in 0..3 {
-                if !self.resolve_collisions(&mut forest) {
+                if !{
+                    profile!("Physics::resolve_collisions");
+                    self.resolve_collisions(&mut forest)
+                } {
                     break;
                 }
             }
@@ -219,10 +241,16 @@ impl Neighborhood for Physics {
 
         // Center gravity collapse
         for _ in 0..5 {
-            self.apply_center_gravity(&mut forest);
-            
+            {
+                profile!("Physics::apply_center_gravity");
+                self.apply_center_gravity(&mut forest);
+            }
+
             for _ in 0..2 {
-                if !self.resolve_collisions(&mut forest) {
+                if !{
+                    profile!("Physics::resolve_collisions");
+                    self.resolve_collisions(&mut forest)
+                } {
                     break;
                 }
             }
@@ -230,7 +258,10 @@ impl Neighborhood for Physics {
 
         // Final collision resolution pass
         for _ in 0..20 {
-            if !self.resolve_collisions(&mut forest) {
+            if !{
+                profile!("Physics::resolve_collisions");
+                self.resolve_collisions(&mut forest)
+            } {
                 break;
             }
         }

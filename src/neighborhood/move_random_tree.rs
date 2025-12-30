@@ -1,17 +1,19 @@
-
-use  crate::prelude::{Configuration};
+use crate::prelude::Configuration;
+use coarse_prof::profile;
+use rand::Rng;
 use rand::rngs::StdRng;
-use  rand::Rng ;
 
 use super::Neighborhood;
 
 #[derive(Copy, Clone)]
 pub struct MoveRandomTree;
 
-
 impl Neighborhood for MoveRandomTree {
     fn get_neighbor(&mut self, config: &Configuration, rng: &mut StdRng) -> Configuration {
-        let mut new_config = config.clone();
+        let mut new_config = {
+            profile!("MoveRandomTree::clone");
+            config.clone()
+        };
         let tree_count = new_config.forest.len();
         if tree_count == 0 {
             return new_config;
@@ -24,7 +26,7 @@ impl Neighborhood for MoveRandomTree {
             let old_x = new_config.forest[tree_idx].center_x;
             let old_y = new_config.forest[tree_idx].center_y;
             let old_angle = new_config.forest[tree_idx].angle;
-            
+
             let dx = rng.random_range(-side * 0.1..side * 0.1);
             let dy = rng.random_range(-side * 0.1..side * 0.1);
             let d_angle = rng.random_range(-10.0..10.0);
@@ -33,13 +35,24 @@ impl Neighborhood for MoveRandomTree {
             let new_y = (old_y + dy).clamp(0.0, side);
             let new_angle = (old_angle + d_angle) % 360.0;
 
-            new_config.update_tree(tree_idx, new_x, new_y, new_angle);
+            {
+                profile!("MoveRandomTree::update_tree");
+                new_config.update_tree(tree_idx, new_x, new_y, new_angle);
+            }
 
-            if new_config.check() {
-                break ;
+            let is_valid = {
+                profile!("MoveRandomTree::check");
+                new_config.check()
+            };
+
+            if is_valid {
+                break;
             } else {
                 // Revert
-                new_config.update_tree(tree_idx, old_x, old_y, old_angle);
+                {
+                    profile!("MoveRandomTree::revert");
+                    new_config.update_tree(tree_idx, old_x, old_y, old_angle);
+                }
             }
         }
         new_config

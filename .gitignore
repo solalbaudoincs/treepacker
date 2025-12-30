@@ -7,3 +7,4 @@ submissions_cache
 submission.csv
 submission_cache.csv
 submission_cache.pkl
+.venv

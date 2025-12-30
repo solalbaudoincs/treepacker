@@ -1,7 +1,7 @@
 use super::Neighborhood;
 use crate::prelude::Configuration;
+use coarse_prof::profile;
 use rand::prelude::*;
-
 
 #[derive(Copy, Clone)]
 pub struct Gravitate {
@@ -10,7 +10,10 @@ pub struct Gravitate {
 
 impl Neighborhood for Gravitate {
     fn get_neighbor(&mut self, config: &Configuration, rng: &mut StdRng) -> Configuration {
-        let mut new_config = config.clone();
+        let mut new_config = {
+            profile!("Gravitate::clone");
+            config.clone()
+        };
         let idx = rng.random_range(0..config.forest.len());
         let tree = &config.forest[idx];
 
@@ -24,12 +27,29 @@ impl Neighborhood for Gravitate {
             let move_dist = rng.random_range(0.0..self.strength);
             let move_x = (dx / dist) * move_dist;
             let move_y = (dy / dist) * move_dist;
-            
-            new_config.update_tree(idx, tree.center_x + move_x, tree.center_y + move_y, tree.angle);
-            if !new_config.check() {
+
+            {
+                profile!("Gravitate::update_tree");
+                new_config.update_tree(
+                    idx,
+                    tree.center_x + move_x,
+                    tree.center_y + move_y,
+                    tree.angle,
+                );
+            }
+
+            let is_valid = {
+                profile!("Gravitate::check");
+                new_config.check()
+            };
+
+            if !is_valid {
                 // Revert
-                new_config.update_tree(idx, tree.center_x, tree.center_y, tree.angle);
-            } 
+                {
+                    profile!("Gravitate::revert");
+                    new_config.update_tree(idx, tree.center_x, tree.center_y, tree.angle);
+                }
+            }
         }
         new_config
     }
