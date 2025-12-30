@@ -1,30 +1,39 @@
-use super::{Neighborhood,NeighborhoodRegistry};
-
+use super::{Neighborhood, NeighborhoodRegistry};
+use crate::prelude::Configuration;
 
 #[derive(Clone)]
 pub struct SequenceNeighborhood {
-    neighborhoods : Vec<NeighborhoodRegistry>,
-    idx: usize
+    neighborhoods: Vec<NeighborhoodRegistry>,
+    idx: usize,
 }
-
-
 
 impl SequenceNeighborhood {
     pub fn new(neighborhoods: Vec<NeighborhoodRegistry>) -> Self {
         SequenceNeighborhood {
             neighborhoods,
-            idx: 0
+            idx: 0,
         }
     }
 }
 
 impl Neighborhood for SequenceNeighborhood {
-    fn get_neighbor(&mut self, config: &crate::prelude::Configuration, rng: &mut rand::rngs::StdRng) -> crate::prelude::Configuration {
+    fn get_neighbor(
+        &mut self,
+        config: &Configuration,
+        rng: &mut rand::rngs::StdRng,
+    ) -> Configuration {
         let idx = self.idx % self.neighborhoods.len();
         self.idx += 1;
-        (self.neighborhoods[idx]).get_neighbor(config, rng)         //
+        (self.neighborhoods[idx]).get_neighbor(config, rng)
     }
     fn name(&self) -> String {
-        String::from("SequenceNeighborhood")
+        format!(
+            "SequenceNeighborhood({})",
+            self.neighborhoods
+                .iter()
+                .map(|n| n.name())
+                .collect::<Vec<String>>()
+                .join(", ")
+        )
     }
 }

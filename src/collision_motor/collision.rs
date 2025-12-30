@@ -13,17 +13,17 @@ pub struct CollisionIterator<'a> {
 }
 
 impl<'a> CollisionIterator<'a> {
-    pub fn new(config: &'a Configuration) -> Self {
+    pub fn new(config: &'a Configuration, idx: usize) -> Self {
         let mut it = CollisionIterator {
             config,
-            outer_idx: 0,
+            outer_idx: idx,
             inner_candidates: Vec::new().into_iter(),
         };
         it.load_candidates();
         it
     }
 
-    fn load_candidates(&mut self) {
+    pub fn load_candidates(&mut self) {
         if self.outer_idx < self.config.forest.len() {
             let wrapper = &self.config.wrappers[self.outer_idx];
             let envelope = wrapper.envelope();
@@ -40,16 +40,39 @@ impl<'a> CollisionIterator<'a> {
             self.inner_candidates = candidates.into_iter();
         }
     }
+
+    pub fn has_collision_with(&mut self, idx: usize) -> bool {
+        self.outer_idx = idx;
+        self.load_candidates();
+
+        while let Some(candidate) = self.inner_candidates.next() {
+            // Pour un check local, on doit vérifier TOUS les voisins, sauf soi-même
+            if candidate.index != self.outer_idx {
+                let current_poly = &self.config.wrappers[self.outer_idx].polygon;
+
+                let intersects = {
+                    profile!("Polygon::intersects");
+                    current_poly.intersects(&candidate.polygon)
+                };
+
+                if intersects {
+                    return true;
+                }
+            }
+        }
+        false
+    }
 }
 
 impl<'a> Iterator for CollisionIterator<'a> {
     type Item = (usize, usize);
 
     fn next(&mut self) -> Option<Self::Item> {
-        loop {
+        while self.outer_idx < self.config.forest.len() {
             // 1. Essayer le prochain candidat pour l'arbre courant
             while let Some(candidate) = self.inner_candidates.next() {
-                // On ne vérifie que si l'index est supérieur pour éviter doublons et self-check
+                // Pour l'itérateur global, on ne vérifie que si l'index est supérieur
+                // pour éviter les doublons A-B et B-A
                 if candidate.index > self.outer_idx {
                     let current_poly = &self.config.wrappers[self.outer_idx].polygon;
 
@@ -66,12 +89,9 @@ impl<'a> Iterator for CollisionIterator<'a> {
 
             // 2. Passer à l'arbre suivant
             self.outer_idx += 1;
-            if self.outer_idx >= self.config.forest.len() {
-                return None;
-            }
-
             // Recharger les candidats pour le nouvel arbre
             self.load_candidates();
         }
+        None
     }
 }

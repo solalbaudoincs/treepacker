@@ -78,6 +78,11 @@ impl Configuration {
         side * side
     }
 
+    pub fn check_from(&self, idx: usize) -> bool {
+        profile!("Configuration::check_from");
+        !self.collisions().has_collision_with(idx)
+    }
+
     pub fn check(&self) -> bool {
         profile!("Configuration::check");
         self.collisions().next().is_none()
@@ -85,7 +90,7 @@ impl Configuration {
 
     // Crée un nouvel itérateur basé sur l'état actuel de la configuration
     pub fn collisions(&self) -> CollisionIterator<'_> {
-        CollisionIterator::new(self)
+        CollisionIterator::new(self, 0)
     }
 
     pub fn score(&self) -> f64 {

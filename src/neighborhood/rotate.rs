@@ -7,6 +7,16 @@ use rand::rngs::StdRng;
 #[derive(Copy, Clone)]
 pub struct Rotate {
     pub max_angle_change: f64,
+    max_iterations: usize,
+}
+
+impl Rotate {
+    pub fn new(max_angle_change: f64, max_iterations: usize) -> Self {
+        Self {
+            max_angle_change,
+            max_iterations,
+        }
+    }
 }
 
 impl Neighborhood for Rotate {
@@ -23,7 +33,7 @@ impl Neighborhood for Rotate {
         let tree = new_config.forest[idx].clone();
 
         // Try small rotations
-        for _ in 0..10 {
+        for _ in 0..self.max_iterations {
             let angle_delta = rng.random_range(-self.max_angle_change..self.max_angle_change);
             let new_angle = (tree.angle + angle_delta) % 360.0;
 
@@ -34,7 +44,7 @@ impl Neighborhood for Rotate {
 
             let is_valid = {
                 profile!("Rotate::check");
-                new_config.check()
+                new_config.check_from(idx)
             };
 
             if is_valid {
@@ -51,6 +61,9 @@ impl Neighborhood for Rotate {
         new_config
     }
     fn name(&self) -> String {
-        String::from("Rotate")
+        format!(
+            "Rotate(max_angle_change: {}, max_iterations: {})",
+            self.max_angle_change, self.max_iterations
+        )
     }
 }

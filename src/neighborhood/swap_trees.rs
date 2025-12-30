@@ -5,7 +5,15 @@ use rand::Rng;
 use rand::rngs::StdRng;
 
 #[derive(Copy, Clone)]
-pub struct SwapTrees;
+pub struct SwapTrees {
+    max_iterations: usize,
+}
+
+impl SwapTrees {
+    pub fn new(max_iterations: usize) -> Self {
+        Self { max_iterations }
+    }
+}
 
 impl Neighborhood for SwapTrees {
     fn get_neighbor(&mut self, config: &Configuration, rng: &mut StdRng) -> Configuration {
@@ -19,7 +27,7 @@ impl Neighborhood for SwapTrees {
         }
 
         // Try to swap two trees
-        for _ in 0..10 {
+        for _ in 0..self.max_iterations {
             let i = rng.random_range(0..n);
             let j = rng.random_range(0..n);
             if i == j {
@@ -39,7 +47,7 @@ impl Neighborhood for SwapTrees {
 
             let is_valid = {
                 profile!("SwapTrees::check");
-                new_config.check()
+                new_config.check_from(i) && new_config.check_from(j)
             };
 
             if is_valid {

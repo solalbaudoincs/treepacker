@@ -14,15 +14,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let evaluator = ScoreEvaluator {};
     let neighborhood = BanditNeighborhood::new(
         vec![
-            (NeighborhoodRegistry::MoveRandomTree(MoveRandomTree), 1.0),
-            (NeighborhoodRegistry::Slide(Slide), 1.0),
             (
-                NeighborhoodRegistry::Rotate(Rotate {
-                    max_angle_change: 10.0,
-                }),
+                NeighborhoodRegistry::MoveRandomTree(MoveRandomTree::new(10, 10.0, 10.0)),
                 1.0,
             ),
-            (NeighborhoodRegistry::SwapTrees(SwapTrees), 1.0),
+            (NeighborhoodRegistry::Slide(Slide::new(10, 10.0)), 1.0),
+            (NeighborhoodRegistry::Rotate(Rotate::new(10.0, 10)), 1.0),
+            (NeighborhoodRegistry::SwapTrees(SwapTrees::new(10)), 1.0),
         ],
         0.9,
     );
