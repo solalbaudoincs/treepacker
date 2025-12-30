@@ -35,8 +35,9 @@ impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer> 
         let solutions: Vec<Configuration> = iterations
             .par_iter()
             .map(|&n| {
-                let config = I::initialize(n as usize);
+                let mut config = I::initialize(n as usize);
                 let mut heuristic = SimulatedAnnealing::new(
+                    n as usize,
                     3.0, // initial_temperature
                     0.9, // acceptance_smoothing_factor
                     0.9, // initial_acceptance_rate
@@ -47,8 +48,8 @@ impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer> 
                     neighborhood.clone(),
                     StdRng::from_os_rng(), // Different seed per iteration
                 );
-                let best_config = heuristic.run(config);
-                let score = best_config.score();
+                heuristic.run(&mut config);
+                let score = config.score();
                 {
                     let mut scores_locked = scores.lock().unwrap();
                     scores_locked[n - 1] = score;
@@ -100,14 +101,9 @@ impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer> 
                         n, heuristic.iteration, score
                     ));
                     pb.println(heuristic.neighborhood.get_stats());
-
-                    let mut buf = Vec::new();
-                    coarse_prof::write(&mut buf).unwrap();
-                    let s = String::from_utf8(buf).unwrap();
-                    pb.println(s);
                 }
 
-                best_config
+                config
             })
             .progress_with(pb.clone())
             .collect();

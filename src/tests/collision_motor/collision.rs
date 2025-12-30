@@ -25,7 +25,7 @@ mod tests {
         let t1 = ChristmasTree::new(0.0, 0.0, 0.0);
         let t2 = ChristmasTree::new(0.1, 0.1, 0.0);
 
-        let config = Configuration::new(vec![t1, t2], 2);
+        let mut config = Configuration::new(vec![t1, t2]);
 
         // Manual check via iterator
         let collisions: Vec<_> = config.collisions().collect();
@@ -50,11 +50,11 @@ mod tests {
             return;
         }
 
-        let submission = Submission::load_csv(path).expect("Failed to load submission.csv");
+        let mut submission = Submission::load_csv(path).expect("Failed to load submission.csv");
 
         let mut failed_configs = Vec::new();
 
-        for (i, config) in submission.configs().iter().enumerate() {
+        for (i, config) in submission.configs().iter_mut().enumerate() {
             if !config.check() {
                 let collisions: Vec<_> = config.collisions().collect();
                 println!("Config {} has {} collisions", i, collisions.len());
@@ -80,7 +80,7 @@ mod tests {
         // 1. Create trees far apart
         let t1 = ChristmasTree::new(0.0, 0.0, 0.0);
         let t2 = ChristmasTree::new(10.0, 10.0, 0.0);
-        let mut config = Configuration::new(vec![t1.clone(), t2.clone()], 2);
+        let mut config = Configuration::new(vec![t1.clone(), t2.clone()]);
 
         assert!(config.check(), "Should be valid initially");
 
@@ -102,7 +102,7 @@ mod tests {
     fn test_user_debug() {
         let t1 = ChristmasTree::new(0.284657, 0.715879, 19.893812);
         let t2 = ChristmasTree::new(0.511768, 1.266729, 189.507438);
-        let config = Configuration::new(vec![t1, t2], 2);
+        let mut config = Configuration::new(vec![t1, t2]);
 
         assert!(
             !config.check(), // assert that the configuration is invalid

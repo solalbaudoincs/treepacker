@@ -3,7 +3,7 @@ use rstar::{AABB, RTreeObject};
 
 // --- STRUCTURES DE BASE ---
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Copy, Clone)]
 pub struct ChristmasTree {
     pub center_x: f64,
     pub center_y: f64,
@@ -18,7 +18,19 @@ impl ChristmasTree {
             angle,
         }
     }
+}
 
+impl Default for ChristmasTree {
+    fn default() -> Self {
+        Self {
+            center_x: 0.0,
+            center_y: 0.0,
+            angle: 0.0,
+        }
+    }
+}
+
+impl ChristmasTree {
     pub fn get_polygon(&self) -> Polygon<f64> {
         let trunk_w = 0.15;
         let trunk_h = 0.2;
@@ -63,6 +75,16 @@ pub struct TreeWrapper {
     pub index: usize,
     pub polygon: Polygon<f64>,
     pub envelope: AABB<[f64; 2]>,
+}
+
+impl Default for TreeWrapper {
+    fn default() -> Self {
+        Self {
+            index: 0,
+            polygon: Polygon::new(LineString::new(vec![]), vec![]),
+            envelope: AABB::from_corners([0.0, 0.0], [0.0, 0.0]),
+        }
+    }
 }
 
 impl TreeWrapper {

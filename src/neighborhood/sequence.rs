@@ -17,14 +17,10 @@ impl SequenceNeighborhood {
 }
 
 impl Neighborhood for SequenceNeighborhood {
-    fn get_neighbor(
-        &mut self,
-        config: &Configuration,
-        rng: &mut rand::rngs::StdRng,
-    ) -> Configuration {
+    fn get_neighbor(&mut self, config: &mut Configuration, rng: &mut rand::rngs::StdRng) {
         let idx = self.idx % self.neighborhoods.len();
         self.idx += 1;
-        (self.neighborhoods[idx]).get_neighbor(config, rng)
+        (self.neighborhoods[idx]).get_neighbor(config, rng);
     }
     fn name(&self) -> String {
         format!(

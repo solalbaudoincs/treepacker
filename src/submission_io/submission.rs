@@ -18,17 +18,17 @@ impl Submission {
     pub fn new(configs: Vec<Configuration>) -> Self {
         Submission(configs)
     }
-    pub fn configs(&self) -> &Vec<Configuration> {
-        &self.0
+    pub fn configs(&mut self) -> &mut Vec<Configuration> {
+        &mut self.0
     }
-    pub fn score(&self) -> f64 {
-        self.0.iter().map(|config| config.score()).sum()
+    pub fn score(&mut self) -> f64 {
+        self.0.iter_mut().map(|config| config.score()).sum()
     }
-    pub fn save_csv(&self, path: &str) -> Result<(), Box<dyn Error>> {
+    pub fn save_csv(&mut self, path: &str) -> Result<(), Box<dyn Error>> {
         let mut wtr = csv::Writer::from_path(path)?;
 
-        for (problem_idx, config) in self.0.iter().enumerate() {
-            for (tree_idx, tree) in config.forest.iter().enumerate() {
+        for (problem_idx, config) in self.0.iter_mut().enumerate() {
+            for (tree_idx, tree) in config.forest.iter_mut().enumerate() {
                 wtr.serialize(SubmisionRecord {
                     id: format!("{:03}_{}", problem_idx + 1, tree_idx),
                     x: format!("s{:.6}", tree.center_x),
@@ -64,9 +64,7 @@ impl Submission {
         let mut configs = Vec::new();
         for key in sorted_keys {
             if let Some(trees) = grouped_trees.remove(&key) {
-                // N is typically the number of trees in the solution
-                let n = trees.len();
-                configs.push(Configuration::new(trees, n));
+                configs.push(Configuration::new(trees));
             }
         }
 

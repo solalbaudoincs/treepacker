@@ -1,6 +1,6 @@
 use super::Neighborhood;
 use crate::prelude::Configuration;
-use coarse_prof::profile;
+
 use rand::Rng;
 use rand::rngs::StdRng;
 
@@ -20,17 +20,13 @@ impl Slide {
 }
 
 impl Neighborhood for Slide {
-    fn get_neighbor(&mut self, config: &Configuration, rng: &mut StdRng) -> Configuration {
-        let mut new_config = {
-            profile!("Slide::clone");
-            config.clone()
-        };
-        if new_config.forest.is_empty() {
-            return new_config;
+    fn get_neighbor(&mut self, config: &mut Configuration, rng: &mut StdRng) {
+        if config.forest.is_empty() {
+            return;
         }
 
-        let idx = rng.random_range(0..new_config.forest.len());
-        let tree = new_config.forest[idx].clone();
+        let idx = rng.random_range(0..config.forest.len());
+        let tree = config.forest[idx].clone();
 
         // Try sliding
         for _ in 0..self.max_iterations {
@@ -49,26 +45,17 @@ impl Neighborhood for Slide {
             };
 
             {
-                profile!("Slide::update_tree");
-                new_config.update_tree(idx, new_x, new_y, tree.angle);
+                config.update_tree(idx, new_x, new_y, tree.angle);
             }
 
-            let is_valid = {
-                profile!("Slide::check");
-                new_config.check_from(idx)
-            };
+            let is_valid = { config.check_from(idx) };
             if is_valid {
-                return new_config;
+                return;
             } else {
                 // Revert
-                {
-                    profile!("Slide::revert");
-                    new_config.update_tree(idx, tree.center_x, tree.center_y, tree.angle);
-                }
+                config.update_tree(idx, tree.center_x, tree.center_y, tree.angle);
             }
         }
-
-        new_config
     }
     fn name(&self) -> String {
         format!(

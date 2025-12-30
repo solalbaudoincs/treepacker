@@ -1,6 +1,5 @@
 use super::christmas_tree::{ChristmasTree, TreeWrapper};
 use super::collision::CollisionIterator;
-use coarse_prof::profile;
 use rstar::{RTree, RTreeObject};
 use std::f64::INFINITY;
 
@@ -9,13 +8,24 @@ use std::f64::INFINITY;
 #[derive(Clone)]
 pub struct Configuration {
     pub forest: Vec<ChristmasTree>,
-    pub n: usize,
     pub wrappers: Vec<TreeWrapper>,
     pub(crate) rtree: RTree<TreeWrapper>,
+    pub is_valid: Option<bool>,
 }
 
 impl Configuration {
-    pub fn new(forest: Vec<ChristmasTree>, n: usize) -> Self {
+    pub fn pre_allocate(nb_trees: usize) -> Self {
+        let wrappers: Vec<TreeWrapper> = vec![TreeWrapper::default(); nb_trees];
+        let rtree = RTree::bulk_load(wrappers.clone());
+        Self {
+            forest: vec![ChristmasTree::default(); nb_trees],
+            wrappers,
+            rtree,
+            is_valid: None,
+        }
+    }
+
+    pub fn new(forest: Vec<ChristmasTree>) -> Self {
         let wrappers: Vec<TreeWrapper> = forest
             .iter()
             .enumerate()
@@ -26,9 +36,9 @@ impl Configuration {
 
         Self {
             forest,
-            n,
             wrappers,
             rtree,
+            is_valid: None,
         }
     }
 
@@ -49,6 +59,7 @@ impl Configuration {
         let new_wrapper = TreeWrapper::new(index, new_poly);
         self.wrappers[index] = new_wrapper.clone();
         self.rtree.insert(new_wrapper);
+        self.is_valid = None;
     }
 
     pub fn bounding_box_dimensions(&self) -> (f64, f64) {
@@ -78,14 +89,16 @@ impl Configuration {
         side * side
     }
 
-    pub fn check_from(&self, idx: usize) -> bool {
-        profile!("Configuration::check_from");
-        !self.collisions().has_collision_with(idx)
+    pub fn check_from(&mut self, idx: usize) -> bool {
+        let is_valid = !self.collisions().has_collision_with(idx);
+        self.is_valid = Some(is_valid);
+        is_valid
     }
 
-    pub fn check(&self) -> bool {
-        profile!("Configuration::check");
-        self.collisions().next().is_none()
+    pub fn check(&mut self) -> bool {
+        let is_valid = self.collisions().next().is_none();
+        self.is_valid = Some(is_valid);
+        is_valid
     }
 
     // Crée un nouvel itérateur basé sur l'état actuel de la configuration
@@ -93,13 +106,20 @@ impl Configuration {
         CollisionIterator::new(self, 0)
     }
 
-    pub fn score(&self) -> f64 {
-        if self.check() {
-            let n = self.n as f64;
-            let area = self.square_bounding_box_area();
-            area / n
-        } else {
-            INFINITY
+    pub fn score(&mut self) -> f64 {
+        match self.is_valid {
+            Some(true) => {
+                let area = self.square_bounding_box_area();
+                area / self.forest.len() as f64
+            }
+            None => match self.check() {
+                true => {
+                    let area = self.square_bounding_box_area();
+                    area / self.forest.len() as f64
+                }
+                false => INFINITY,
+            },
+            Some(false) => INFINITY,
         }
     }
 }

@@ -7,8 +7,6 @@ use crate::prelude::Configuration;
 use rand::Rng;
 use rand::rngs::StdRng;
 
-use coarse_prof::profile;
-
 #[derive(Clone)]
 pub struct SimulatedAnnealing<E: Evaluator, N: Neighborhood> {
     pub initial_temperature: f64,
@@ -42,14 +40,18 @@ pub struct SimulatedAnnealing<E: Evaluator, N: Neighborhood> {
     // Fixed iteration count
     pub max_iterations: usize,
 
-    pub best_config: Option<Configuration>,
+    pub best_config: Configuration,
     pub best_fitness: f64,
 
     pub current_score: Option<f64>,
+
+    // Buffer for old configuration to revert to if we dont accept the new one
+    pub old_config_buffer: Configuration,
 }
 
 impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
     pub fn new(
+        nb_trees: usize,
         initial_temperature: f64,
         acceptance_smoothing_factor: f64,
         initial_acceptance_rate: f64,
@@ -79,9 +81,10 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
             delta_fitness_smoothing_factor,
             current_fitness_avg: None,
             iteration: 0,
-            best_config: None,
+            best_config: Configuration::pre_allocate(nb_trees),
             best_fitness: f64::INFINITY,
             current_score: None,
+            old_config_buffer: Configuration::pre_allocate(nb_trees),
         }
     }
 
@@ -159,23 +162,22 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
         }
     }
 
-    pub fn single_step(&mut self, mut config: Configuration) -> Configuration {
-        profile!("SA::single_step");
+    pub fn single_step(&mut self, config: &mut Configuration) {
+        // Store the current configuration
+        self.old_config_buffer.clone_from(config);
 
-        let neighbor = {
-            profile!("get_neighbor");
-            self.neighborhood.get_neighbor(&config, &mut self.rng)
-        };
+        // Evaluate the current configuration
+        let current_score = self
+            .current_score
+            .get_or_insert_with(|| self.eval.evaluate(config));
 
-        let current_score = self.current_score.get_or_insert_with(|| {
-            profile!("evaluate");
-            self.eval.evaluate(&config)
-        });
-        let neighbor_score = {
-            profile!("evaluate");
-            self.eval.evaluate(&neighbor)
-        };
+        // Get a neighbor and replace the current configuration with it
+        self.neighborhood.get_neighbor(config, &mut self.rng);
 
+        // Evaluate the neighbor config is now the neighbor
+        let neighbor_score = self.eval.evaluate(config);
+
+        // Calculate the acceptance probability
         let accept_prob =
             Self::acceptance_probability(*current_score, neighbor_score, self.temperature);
 
@@ -189,13 +191,12 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
         let u: f64 = self.rng.random_range(0.0..1.0);
 
         if u < accept_prob {
-            config = neighbor;
             self.current_score = Some(neighbor_score);
             let current_avg_fitness = self.current_fitness_avg.get_or_insert(neighbor_score);
             *current_avg_fitness = 0.9 * (*current_avg_fitness) + 0.1 * neighbor_score;
 
             if neighbor_score < self.best_fitness {
-                self.best_config = Some(config.clone());
+                self.best_config.clone_from(config);
                 self.best_fitness = neighbor_score;
             }
         }
@@ -212,7 +213,6 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
             let cur_score = *self.current_score.as_ref().unwrap();
             self.update_temperature(cur_score, neighbor_score);
         }
-        config
     }
 
     pub fn stop_condition_met(&self) -> bool {
@@ -232,15 +232,13 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
 }
 
 impl<E: Evaluator, N: Neighborhood> Heuristic for SimulatedAnnealing<E, N> {
-    fn run(&mut self, config: Configuration) -> Configuration {
-        let mut conf_copy = config.clone();
-        self.best_config = Some(config.clone());
-        let initial_score = self.eval.evaluate(&conf_copy);
+    fn run(&mut self, config: &mut Configuration) {
+        self.best_config.clone_from(config);
+        let initial_score = self.eval.evaluate(config);
         self.best_fitness = initial_score;
         self.current_score = Some(initial_score);
         while !self.stop_condition_met() {
-            conf_copy = self.single_step(conf_copy);
+            self.single_step(config);
         }
-        self.best_config.clone().unwrap_or(conf_copy)
     }
 }

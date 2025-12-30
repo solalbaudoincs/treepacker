@@ -1,6 +1,5 @@
 use super::christmas_tree::TreeWrapper;
 use super::configuration::Configuration;
-use coarse_prof::profile;
 use geo::Intersects;
 use rstar::RTreeObject;
 
@@ -30,7 +29,6 @@ impl<'a> CollisionIterator<'a> {
 
             // On cherche dans le RTree stocké dans config
             let candidates: Vec<&TreeWrapper> = {
-                profile!("RTree::query");
                 self.config
                     .rtree
                     .locate_in_envelope_intersecting(&envelope)
@@ -45,15 +43,12 @@ impl<'a> CollisionIterator<'a> {
         self.outer_idx = idx;
         self.load_candidates();
 
+        let poly = &self.config.wrappers[self.outer_idx].polygon;
+
         while let Some(candidate) = self.inner_candidates.next() {
             // Pour un check local, on doit vérifier TOUS les voisins, sauf soi-même
             if candidate.index != self.outer_idx {
-                let current_poly = &self.config.wrappers[self.outer_idx].polygon;
-
-                let intersects = {
-                    profile!("Polygon::intersects");
-                    current_poly.intersects(&candidate.polygon)
-                };
+                let intersects = poly.intersects(&candidate.polygon);
 
                 if intersects {
                     return true;
@@ -70,16 +65,13 @@ impl<'a> Iterator for CollisionIterator<'a> {
     fn next(&mut self) -> Option<Self::Item> {
         while self.outer_idx < self.config.forest.len() {
             // 1. Essayer le prochain candidat pour l'arbre courant
+            let poly = &self.config.wrappers[self.outer_idx].polygon;
+
             while let Some(candidate) = self.inner_candidates.next() {
                 // Pour l'itérateur global, on ne vérifie que si l'index est supérieur
                 // pour éviter les doublons A-B et B-A
                 if candidate.index > self.outer_idx {
-                    let current_poly = &self.config.wrappers[self.outer_idx].polygon;
-
-                    let intersects = {
-                        profile!("Polygon::intersects");
-                        current_poly.intersects(&candidate.polygon)
-                    };
+                    let intersects = poly.intersects(&candidate.polygon);
 
                     if intersects {
                         return Some((self.outer_idx, candidate.index));

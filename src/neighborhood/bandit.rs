@@ -117,7 +117,7 @@ impl BanditNeighborhood {
 }
 
 impl Neighborhood for BanditNeighborhood {
-    fn get_neighbor(&mut self, config: &Configuration, rng: &mut StdRng) -> Configuration {
+    fn get_neighbor(&mut self, config: &mut Configuration, rng: &mut StdRng) {
         // Update reward from previous iteration if applicable
         let current_score = config.score();
 
@@ -130,11 +130,9 @@ impl Neighborhood for BanditNeighborhood {
         self.last_score = Some(current_score);
 
         // Generate neighbor using selected neighborhood
-        let new_config = self.neighborhoods[arm].get_neighbor(config, rng);
+        self.neighborhoods[arm].get_neighbor(config, rng);
 
-        self.update_reward(new_config.score(), current_score, arm);
-
-        new_config
+        self.update_reward(config.score(), current_score, arm);
     }
     fn get_stats(&self) -> String {
         let probs = self.get_probabilities();

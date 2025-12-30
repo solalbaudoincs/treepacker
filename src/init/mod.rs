@@ -1,9 +1,7 @@
-use crate::prelude::{Configuration};
-
-
+use crate::prelude::Configuration;
 
 pub trait Initializer {
-    fn initialize(n : usize) -> Configuration;
+    fn initialize(nb_trees: usize) -> Configuration;
 }
 
 mod random_init;
