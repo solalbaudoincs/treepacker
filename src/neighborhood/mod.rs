@@ -1,5 +1,5 @@
 use crate::prelude::Configuration;
-use coarse_prof::profile;
+
 use rand::rngs::StdRng;
 
 pub trait Neighborhood: Clone {

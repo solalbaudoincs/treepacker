@@ -1,7 +1,9 @@
+mod profiling;
+
 use treepacker::eval::ScoreEvaluator;
-use treepacker::init::TiledInitializer;
+use treepacker::init::{GreedyInitializer, RandomInitializer, TiledInitializer};
 use treepacker::neighborhood::{
-    BanditNeighborhood, MoveRandomTree, NeighborhoodRegistry, Rotate, Slide, SwapTrees,
+    AffineSqueeze, BanditNeighborhood, MoveRandomTree, NeighborhoodRegistry, Rotate, Slide, SwapTrees
 };
 use treepacker::solver::{SimulatedAnnealingSolver, Solver};
 
@@ -9,18 +11,19 @@ use treepacker::prelude::Submission;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut solver = SimulatedAnnealingSolver {
-        max_iterations: 100,
+        max_iterations: 1,
     };
     let evaluator = ScoreEvaluator {};
     let neighborhood = BanditNeighborhood::new(
         vec![
-            (
-                NeighborhoodRegistry::MoveRandomTree(MoveRandomTree::new(10, 10.0, 10.0)),
-                1.0,
-            ),
+            // (
+            //     NeighborhoodRegistry::MoveRandomTree(MoveRandomTree::new(10, 10.0, 10.0)),
+            //     1.0,
+            // ),
             (NeighborhoodRegistry::Slide(Slide::new(10, 10.0)), 1.0),
             (NeighborhoodRegistry::Rotate(Rotate::new(10.0, 10)), 1.0),
-            (NeighborhoodRegistry::SwapTrees(SwapTrees::new(10)), 1.0),
+          //  (NeighborhoodRegistry::SwapTrees(SwapTrees::new(10)), 1.0),
+           (NeighborhoodRegistry::Squeeze(AffineSqueeze{step: 0.05}), 0.9),
         ],
         0.9,
     );

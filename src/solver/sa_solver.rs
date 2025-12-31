@@ -37,7 +37,7 @@ impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer> 
             .map(|&n| {
                 let config = I::initialize(n as usize);
                 let mut heuristic = SimulatedAnnealing::new(
-                    3.0, // initial_temperature
+                    0.1, // initial_temperature
                     0.9, // acceptance_smoothing_factor
                     0.9, // initial_acceptance_rate
                     0.2, // stopping_probability
@@ -101,10 +101,11 @@ impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer> 
                     ));
                     pb.println(heuristic.neighborhood.get_stats());
 
-                    let mut buf = Vec::new();
+                    #[cfg(feature = "profiling")]
+                    {let mut buf = Vec::new();
                     coarse_prof::write(&mut buf).unwrap();
                     let s = String::from_utf8(buf).unwrap();
-                    pb.println(s);
+                    pb.println(s);}
                 }
 
                 best_config

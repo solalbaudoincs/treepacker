@@ -1,0 +1,3 @@
+[alias]
+rp = "run --features profiling"
+rr = "run --release"

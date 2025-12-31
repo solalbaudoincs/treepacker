@@ -1,6 +1,6 @@
 use super::Neighborhood;
 use crate::prelude::Configuration;
-use coarse_prof::profile;
+
 use rand::prelude::*;
 
 #[derive(Copy, Clone)]

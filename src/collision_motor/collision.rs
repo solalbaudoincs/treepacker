@@ -1,6 +1,6 @@
 use super::christmas_tree::TreeWrapper;
 use super::configuration::Configuration;
-use coarse_prof::profile;
+
 use geo::Intersects;
 use rstar::RTreeObject;
 

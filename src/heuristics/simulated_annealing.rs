@@ -7,7 +7,7 @@ use crate::prelude::Configuration;
 use rand::Rng;
 use rand::rngs::StdRng;
 
-use coarse_prof::profile;
+
 
 #[derive(Clone)]
 pub struct SimulatedAnnealing<E: Evaluator, N: Neighborhood> {
@@ -188,16 +188,15 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
 
         let u: f64 = self.rng.random_range(0.0..1.0);
 
-        if u < accept_prob {
+        if neighbor_score < self.best_fitness {
+                self.best_config = Some(config.clone());
+                self.best_fitness = neighbor_score;
+        } 
+        if neighbor_score < *current_score ||  u < accept_prob {
             config = neighbor;
             self.current_score = Some(neighbor_score);
             let current_avg_fitness = self.current_fitness_avg.get_or_insert(neighbor_score);
             *current_avg_fitness = 0.9 * (*current_avg_fitness) + 0.1 * neighbor_score;
-
-            if neighbor_score < self.best_fitness {
-                self.best_config = Some(config.clone());
-                self.best_fitness = neighbor_score;
-            }
         }
 
         // Update temperature, either by cooling or by updating the temperature until the initial acceptance rate is reached

@@ -1,6 +1,6 @@
 use super::christmas_tree::{ChristmasTree, TreeWrapper};
 use super::collision::CollisionIterator;
-use coarse_prof::profile;
+
 use rstar::{RTree, RTreeObject};
 use std::f64::INFINITY;
 

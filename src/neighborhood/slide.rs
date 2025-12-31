@@ -1,6 +1,6 @@
 use super::Neighborhood;
 use crate::prelude::Configuration;
-use coarse_prof::profile;
+
 use rand::Rng;
 use rand::rngs::StdRng;
 
