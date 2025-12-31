@@ -194,7 +194,12 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
 
         let u: f64 = self.rng.random_range(0.0..1.0);
 
-        let next_config = if u < accept_prob {
+        if neighbor_score < self.best_fitness {
+            self.best_config = Some(config.clone());
+            self.best_fitness = neighbor_score;
+        }
+        if u < accept_prob {
+            config = neighbor;
             self.current_score = Some(neighbor_score);
             let current_avg_fitness = self.current_fitness_avg.get_or_insert(neighbor_score);
             *current_avg_fitness = 0.9 * (*current_avg_fitness) + 0.1 * neighbor_score;

@@ -1,4 +1,8 @@
+#[macro_use]
+mod profiling;
+
 pub mod collision_motor;
+
 
 pub mod eval;
 pub mod heuristics;
