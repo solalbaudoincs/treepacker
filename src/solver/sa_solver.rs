@@ -21,20 +21,20 @@ pub struct SimulatedAnnealingSolver {
 impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer + Send + Sync> Solver<E, N, I>
     for SimulatedAnnealingSolver
 {
-    fn solve(&mut self, eval: E, neighborhood: N, initializer: I) -> Vec<Configuration> {
-        println!("Starting Simulated Annealing Solver...");
-        let iterations = (1..201).collect::<Vec<_>>();
-        let pb = ProgressBar::new(iterations.len() as u64);
+    fn solve(&mut self, eval: E, neighborhood: N, initializer: I, ns: Vec<usize>) -> Vec<Configuration> {
+        println!("Starting Simulated Annealing Solver for {} problems...", ns.len());
+        let pb = ProgressBar::new(ns.len() as u64);
         pb.set_style(
             indicatif::ProgressStyle::with_template(
                 "[{elapsed_precise}] [{bar:40.cyan/blue}] {pos:>7}/{len:7} {msg}",
             )
             .unwrap(),
         );
-        let scores = Arc::new(Mutex::new(vec![-1.0; 200]));
-        let solutions: Vec<Configuration> = iterations
+        let scores = Arc::new(Mutex::new(vec![-1.0; ns.len()]));
+        let solutions: Vec<Configuration> = ns
             .par_iter()
-            .map(|&n| {
+            .enumerate()
+            .map(|(idx, &n)| {
                 let config = initializer.initialize(n as usize);
                 if self.max_iterations == 0 {
                     return config;
@@ -54,7 +54,7 @@ impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer +
                 let score = best_config.score();
                 {
                     let mut scores_locked = scores.lock().unwrap();
-                    scores_locked[n - 1] = score;
+                    scores_locked[idx] = score;
                 }
                 let avg = {
                     let scores_locked = scores.lock().unwrap();
@@ -88,7 +88,7 @@ impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer +
                         )
                     }
                 };
-                let excpected_total = 200.0 * avg;
+                let excpected_total = ns.len() as f64 * avg;
                 let ci = 1.96 * (std_dev / (n_valid as f64).sqrt());
 
                 pb.set_message(format!(

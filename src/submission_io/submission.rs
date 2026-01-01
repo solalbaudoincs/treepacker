@@ -27,10 +27,10 @@ impl Submission {
     pub fn save_csv(&self, path: &str) -> Result<(), Box<dyn Error>> {
         let mut wtr = csv::Writer::from_path(path)?;
 
-        for (problem_idx, config) in self.0.iter().enumerate() {
+        for config in self.0.iter() {
             for (tree_idx, tree) in config.forest.iter().enumerate() {
                 wtr.serialize(SubmisionRecord {
-                    id: format!("{:03}_{}", problem_idx + 1, tree_idx),
+                    id: format!("{:03}_{}", config.n, tree_idx),
                     x: format!("s{:.6}", tree.center_x),
                     y: format!("s{:.6}", tree.center_y),
                     deg: format!("s{:.6}", tree.angle),
@@ -52,8 +52,11 @@ impl Submission {
             let parts: Vec<&str> = record.id.split('_').collect();
             let problem_id = parts.first().unwrap_or(&record.id.as_str()).to_string();
 
-            let tree =
-                ChristmasTree::new(record.x.parse()?, record.y.parse()?, record.deg.parse()?);
+            let x = record.x.trim_start_matches('s').parse()?;
+            let y = record.y.trim_start_matches('s').parse()?;
+            let deg = record.deg.trim_start_matches('s').parse()?;
+
+            let tree = ChristmasTree::new(x, y, deg);
             grouped_trees.entry(problem_id).or_default().push(tree);
         }
 
