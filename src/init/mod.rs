@@ -3,7 +3,7 @@ use crate::prelude::{Configuration};
 
 
 pub trait Initializer {
-    fn initialize(n : usize) -> Configuration;
+    fn initialize(&self, n: usize) -> Configuration;
 }
 
 mod random_init;

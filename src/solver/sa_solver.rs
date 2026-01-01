@@ -18,10 +18,10 @@ pub struct SimulatedAnnealingSolver {
     pub max_iterations: usize,
 }
 
-impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer> Solver<E, N, I>
+impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer + Send + Sync> Solver<E, N, I>
     for SimulatedAnnealingSolver
 {
-    fn solve(&mut self, eval: E, neighborhood: N) -> Vec<Configuration> {
+    fn solve(&mut self, eval: E, neighborhood: N, initializer: I) -> Vec<Configuration> {
         println!("Starting Simulated Annealing Solver...");
         let iterations = (1..201).collect::<Vec<_>>();
         let pb = ProgressBar::new(iterations.len() as u64);
@@ -35,9 +35,12 @@ impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer> 
         let solutions: Vec<Configuration> = iterations
             .par_iter()
             .map(|&n| {
-                let config = I::initialize(n as usize);
+                let config = initializer.initialize(n as usize);
+                if self.max_iterations == 0 {
+                    return config;
+                }
                 let mut heuristic = SimulatedAnnealing::new(
-                    0.1, // initial_temperature
+                    0.0, // initial_temperature
                     0.9, // acceptance_smoothing_factor
                     0.9, // initial_acceptance_rate
                     0.2, // stopping_probability

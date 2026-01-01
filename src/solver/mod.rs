@@ -4,7 +4,7 @@ use crate::eval::Evaluator;
 use crate::neighborhood::Neighborhood;
 
 pub trait Solver<E : Evaluator, N : Neighborhood, I : Initializer> {
-    fn solve(&mut self, eval : E, neighborhood: N) -> Vec<Configuration>;
+    fn solve(&mut self, eval : E, neighborhood: N, initializer: I) -> Vec<Configuration>;
 }
 
 

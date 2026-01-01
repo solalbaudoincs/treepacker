@@ -1,10 +1,11 @@
 use super::Initializer;
 use crate::prelude::{Configuration, ChristmasTree};
 
+#[derive(Clone)]
 pub struct GridInitializer;
 
 impl Initializer for GridInitializer {
-    fn initialize(n: usize) -> Configuration {
+    fn initialize(&self, n: usize) -> Configuration {
         let mut forest = Vec::with_capacity(n);
         
         let side_count = (n as f64).sqrt().ceil() as usize;

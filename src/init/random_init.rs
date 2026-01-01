@@ -5,11 +5,12 @@ use rand::Rng;
 
 
 
+#[derive(Clone)]
 pub struct RandomInitializer;
 
 
 impl Initializer for RandomInitializer {
-    fn initialize(n: usize) -> Configuration {
+    fn initialize(&self, n: usize) -> Configuration {
         let mut rng = rand::rng();
         let mut forest  = Vec::with_capacity(n);
 

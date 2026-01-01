@@ -11,7 +11,7 @@ use treepacker::prelude::Submission;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut solver = SimulatedAnnealingSolver {
-        max_iterations: 10000,
+        max_iterations: 0,
     };
     let evaluator = ScoreEvaluator {};
     let neighborhood = BanditNeighborhood::new(
@@ -28,10 +28,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0.5,
     );
 
+    let initializer = TiledInitializer::new(
+        1, // angle_step
+        1, // dy_step
+        vec![0.001, 0.01], // safety_margins
+    );
+
     let configurations = Solver::<ScoreEvaluator, BanditNeighborhood, TiledInitializer>::solve(
         &mut solver,
         evaluator,
         neighborhood,
+        initializer,
     );
     let mut total_score = 0.0;
     for config in configurations.iter() {

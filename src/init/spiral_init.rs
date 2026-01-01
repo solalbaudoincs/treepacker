@@ -2,10 +2,11 @@ use super::Initializer;
 use crate::prelude::{Configuration, ChristmasTree};
 use geo::Intersects;
 
+#[derive(Clone)]
 pub struct SpiralInitializer;
 
 impl Initializer for SpiralInitializer {
-    fn initialize(n: usize) -> Configuration {
+    fn initialize(&self, n: usize) -> Configuration {
         let mut forest = Vec::with_capacity(n);
         
         // Archimedean spiral: r = a + b * theta

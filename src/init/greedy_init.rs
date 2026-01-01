@@ -3,10 +3,11 @@ use crate::prelude::{Configuration, ChristmasTree};
 use rand::Rng;
 use geo::{BoundingRect, Intersects};
 
+#[derive(Clone)]
 pub struct GreedyInitializer;
 
 impl Initializer for GreedyInitializer {
-    fn initialize(n: usize) -> Configuration {
+    fn initialize(&self, n: usize) -> Configuration {
         let mut rng = rand::rng();
         let mut forest = Vec::with_capacity(n);
 
