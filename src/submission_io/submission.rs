@@ -1,5 +1,6 @@
 use crate::collision_motor::christmas_tree::ChristmasTree;
 use crate::collision_motor::configuration::Configuration;
+use crate::eval::Evaluator;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::error::Error;
@@ -21,8 +22,8 @@ impl Submission {
     pub fn configs(&mut self) -> &mut Vec<Configuration> {
         &mut self.0
     }
-    pub fn score(&mut self) -> f64 {
-        self.0.iter_mut().map(|config| config.score()).sum()
+    pub fn score<E: Evaluator>(&mut self, eval: E) -> f64 {
+        self.0.iter_mut().map(|config| eval.evaluate(config)).sum()
     }
     pub fn save_csv(&mut self, path: &str) -> Result<(), Box<dyn Error>> {
         let mut wtr = csv::Writer::from_path(path)?;

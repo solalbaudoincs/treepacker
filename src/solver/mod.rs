@@ -12,3 +12,6 @@ pub use sa_solver::SimulatedAnnealingSolver;
 
 // mod greedy_dp_solver;
 // pub use greedy_dp_solver::GreedyDPSolver;
+
+pub mod paving;
+pub use paving::PavingSolver;

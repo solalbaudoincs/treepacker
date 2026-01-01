@@ -37,6 +37,13 @@ impl Neighborhood for RandomNeighborhood {
         (self.neighborhoods[idx]).get_neighbor(config, rng) //
     }
     fn name(&self) -> String {
-        String::from("RandomNeighborhood")
+        format!(
+            "RandomNeighborhood({})",
+            self.neighborhoods
+                .iter()
+                .map(|n| n.name())
+                .collect::<Vec<String>>()
+                .join(", ")
+        )
     }
 }

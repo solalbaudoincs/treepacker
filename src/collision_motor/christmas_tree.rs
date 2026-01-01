@@ -1,6 +1,9 @@
 use geo::{BoundingRect, LineString, Polygon, Rotate, Translate, coord};
 use rstar::{AABB, RTreeObject};
 
+pub const MAX_TREE_WIDTH: f64 = 0.7;
+pub const MAX_TREE_HEIGHT: f64 = 0.8;
+
 // --- STRUCTURES DE BASE ---
 
 #[derive(Debug, Copy, Clone)]
@@ -75,16 +78,6 @@ pub struct TreeWrapper {
     pub index: usize,
     pub polygon: Polygon<f64>,
     pub envelope: AABB<[f64; 2]>,
-}
-
-impl Default for TreeWrapper {
-    fn default() -> Self {
-        Self {
-            index: 0,
-            polygon: Polygon::new(LineString::new(vec![]), vec![]),
-            envelope: AABB::from_corners([0.0, 0.0], [0.0, 0.0]),
-        }
-    }
 }
 
 impl TreeWrapper {

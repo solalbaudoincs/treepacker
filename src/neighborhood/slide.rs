@@ -5,55 +5,56 @@ use rand::Rng;
 use rand::rngs::StdRng;
 
 #[derive(Copy, Clone)]
-pub struct Slide {
+pub struct SlideRandomTree {
     max_iterations: usize,
     max_slide: f64,
+    move_x_probability: f64,
 }
 
-impl Slide {
-    pub fn new(max_iterations: usize, max_slide: f64) -> Self {
+impl SlideRandomTree {
+    pub fn new(max_iterations: usize, max_slide: f64, move_x_probability: f64) -> Self {
         Self {
             max_iterations,
             max_slide,
+            move_x_probability,
         }
     }
 }
 
-impl Neighborhood for Slide {
+impl Neighborhood for SlideRandomTree {
     fn get_neighbor(&mut self, config: &mut Configuration, rng: &mut StdRng) {
         if config.forest.is_empty() {
             return;
         }
 
-        let idx = rng.random_range(0..config.forest.len());
-        let tree = config.forest[idx].clone();
-
-        // Try sliding
         for _ in 0..self.max_iterations {
-            let is_x = rng.random_bool(0.5);
+            let idx = rng.random_range(0..config.forest.len());
+            let tree = config.forest[idx].clone();
+
+            let move_x = rng.random_bool(self.move_x_probability);
             let delta = rng.random_range(-self.max_slide..self.max_slide);
 
-            let new_x = if is_x {
-                tree.center_x + delta
-            } else {
-                tree.center_x
-            };
-            let new_y = if !is_x {
-                tree.center_y + delta
-            } else {
-                tree.center_y
-            };
+            let mut new_x = tree.center_x;
+            let mut new_y = tree.center_y;
 
-            {
-                config.update_tree(idx, new_x, new_y, tree.angle);
+            if move_x {
+                new_x = tree.center_x + delta;
+            } else {
+                new_y = tree.center_y + delta;
             }
 
-            let is_valid = { config.check_from(idx) };
+            config.update_tree(idx, new_x, new_y, tree.angle);
+
+            let is_valid = config.check_from(idx);
+            config.is_valid = Some(is_valid);
+
             if is_valid {
-                return;
+                // Accept the new composition
+                break;
             } else {
                 // Revert
                 config.update_tree(idx, tree.center_x, tree.center_y, tree.angle);
+                config.is_valid = Some(true);
             }
         }
     }

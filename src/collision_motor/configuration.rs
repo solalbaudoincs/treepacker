@@ -1,7 +1,7 @@
 use super::christmas_tree::{ChristmasTree, TreeWrapper};
 use super::collision::CollisionIterator;
+use geo::Intersects;
 use rstar::{RTree, RTreeObject};
-use std::f64::INFINITY;
 
 // --- CONFIGURATION PRINCIPALE ---
 
@@ -15,14 +15,22 @@ pub struct Configuration {
 
 impl Configuration {
     pub fn pre_allocate(nb_trees: usize) -> Self {
-        let wrappers: Vec<TreeWrapper> = vec![TreeWrapper::default(); nb_trees];
-        let rtree = RTree::bulk_load(wrappers.clone());
+        let forest = Vec::with_capacity(nb_trees);
+        let wrappers = Vec::with_capacity(nb_trees);
+        let rtree = RTree::new();
         Self {
-            forest: vec![ChristmasTree::default(); nb_trees],
+            forest,
             wrappers,
             rtree,
-            is_valid: None,
+            is_valid: Some(false),
         }
+    }
+
+    pub fn clear(&mut self) {
+        self.forest.clear();
+        self.wrappers.clear();
+        self.rtree = RTree::new();
+        self.is_valid = Some(false);
     }
 
     pub fn new(forest: Vec<ChristmasTree>) -> Self {
@@ -62,7 +70,36 @@ impl Configuration {
         self.is_valid = None;
     }
 
-    pub fn bounding_box_dimensions(&self) -> (f64, f64) {
+    /// Ajoute un nouvel arbre à la configuration et met à jour le R-Tree.
+    pub fn add_tree(&mut self, tree: ChristmasTree) {
+        let index = self.forest.len();
+        self.forest.push(tree);
+
+        let new_poly = self.forest[index].get_polygon();
+        let new_wrapper = TreeWrapper::new(index, new_poly);
+        self.wrappers.push(new_wrapper.clone());
+        self.rtree.insert(new_wrapper);
+        self.is_valid = None;
+    }
+
+    /// Reconstruit le R-Tree à partir de la forêt actuelle.
+    /// Utile après des modifications en lot (comme Squeeze).
+    pub fn rebuild_rtree(&mut self) {
+        self.wrappers = self
+            .forest
+            .iter()
+            .enumerate()
+            .map(|(i, tree)| TreeWrapper::new(i, tree.get_polygon()))
+            .collect();
+        self.rtree = RTree::bulk_load(self.wrappers.clone());
+        self.is_valid = None;
+    }
+
+    /// Returns the bounding box of the configuration.
+    ///
+    /// Returns:
+    ///     (f64, f64, f64, f64): (min_x, min_y, max_x, max_y).
+    pub fn bounding_box(&self) -> (f64, f64, f64, f64) {
         let mut min_x = f64::INFINITY;
         let mut min_y = f64::INFINITY;
         let mut max_x = f64::NEG_INFINITY;
@@ -77,25 +114,51 @@ impl Configuration {
         }
 
         if min_x == f64::INFINITY {
-            (0.0, 0.0)
+            (0.0, 0.0, 0.0, 0.0)
         } else {
-            (max_x - min_x, max_y - min_y)
+            (min_x, min_y, max_x, max_y)
         }
     }
 
-    pub fn square_bounding_box_area(&self) -> f64 {
-        let (width, height) = self.bounding_box_dimensions();
-        let side = width.max(height);
-        side * side
+    pub fn bounding_box_dimensions(&self) -> (f64, f64) {
+        let (min_x, min_y, max_x, max_y) = self.bounding_box();
+        (max_x - min_x, max_y - min_y)
     }
 
-    pub fn check_from(&mut self, idx: usize) -> bool {
-        let is_valid = !self.collisions().has_collision_with(idx);
-        self.is_valid = Some(is_valid);
-        is_valid
+    /// Checks if the configuration is valid from a specific tree.
+    /// If the configuration is already checked, returns the cached result.
+    /// Otherwise, checks the configuration, however because we only check for one tree,
+    /// we don't cache the result as we cannot be sure that the configuration is valid.
+    ///
+    /// Args:
+    ///     idx: The index of the tree to check.
+    ///
+    /// Returns:
+    ///     bool: True if the configuration is valid from the tree, False otherwise.
+    pub fn check_from(&self, idx: usize) -> bool {
+        match self.is_valid {
+            Some(true) => return true,
+            Some(false) => return false,
+            None => {}
+        }
+        !self.collisions().has_collision_with(idx)
     }
 
+    /// Checks if the configuration is valid.
+    /// If the configuration is already checked, returns the cached result.
+    /// Otherwise, checks the configuration and caches the result.
+    ///
+    /// Args:
+    ///     None
+    ///
+    /// Returns:
+    ///     bool: True if the configuration is valid, False otherwise.
     pub fn check(&mut self) -> bool {
+        match self.is_valid {
+            Some(true) => return true,
+            Some(false) => return false,
+            None => {}
+        }
         let is_valid = self.collisions().next().is_none();
         self.is_valid = Some(is_valid);
         is_valid
@@ -106,20 +169,32 @@ impl Configuration {
         CollisionIterator::new(self, 0)
     }
 
-    pub fn score(&mut self) -> f64 {
-        match self.is_valid {
-            Some(true) => {
-                let area = self.square_bounding_box_area();
-                area / self.forest.len() as f64
-            }
-            None => match self.check() {
-                true => {
-                    let area = self.square_bounding_box_area();
-                    area / self.forest.len() as f64
+    /// Checks if a list of trees has any collision with the current configuration.
+    /// Does NOT add the trees to the configuration.
+    ///
+    /// Args:
+    ///     trees: The list of trees to check.
+    ///
+    /// Returns:
+    ///     bool: True if the configuration is valid with the trees, False otherwise.
+    pub fn check_collision_with_trees(&self, trees: &[ChristmasTree]) -> bool {
+        for tree in trees {
+            let wrapper = TreeWrapper::new(0, tree.get_polygon()); // index 0 is check-only
+
+            // Check against RTree
+            // We can use locate_in_envelope_intersecting or similar
+            // But we need exact intersection check
+
+            let envelope = wrapper.envelope();
+            let candidates = self.rtree.locate_in_envelope_intersecting(&envelope);
+
+            for candidate in candidates {
+                // Exact check
+                if wrapper.polygon.intersects(&candidate.polygon) {
+                    return true;
                 }
-                false => INFINITY,
-            },
-            Some(false) => INFINITY,
+            }
         }
+        false
     }
 }

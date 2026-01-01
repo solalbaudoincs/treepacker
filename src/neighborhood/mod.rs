@@ -17,13 +17,14 @@ pub use move_random_tree::MoveRandomTree;
 mod gravitate;
 pub use gravitate::Gravitate;
 mod physics;
-// pub use physics::Physics;
+pub use physics::Physics;
 mod swap_trees;
 pub use swap_trees::SwapTrees;
 mod rotate;
-pub use rotate::Rotate;
+use rotate::RotateAllTrees;
+pub use rotate::RotateSingleTree;
 mod slide;
-pub use slide::Slide;
+pub use slide::SlideRandomTree;
 mod squeeze;
 pub use squeeze::AffineSqueeze;
 
@@ -39,12 +40,12 @@ pub use bandit::BanditNeighborhood;
 pub enum NeighborhoodRegistry {
     MoveRandomTree(MoveRandomTree),
     CombineNeighborhood(RandomNeighborhood),
-    BanditNeighborhood(BanditNeighborhood),
     Gravitate(Gravitate),
-    // Physics(Physics),
+    Physics(Physics),
     SwapTrees(SwapTrees),
-    Rotate(Rotate),
-    Slide(Slide),
+    RotateSingleTree(RotateSingleTree),
+    RotateAllTrees(RotateAllTrees),
+    SlideRandomTree(SlideRandomTree),
     Squeeze(AffineSqueeze),
 }
 
@@ -53,12 +54,12 @@ impl Neighborhood for NeighborhoodRegistry {
         match self {
             NeighborhoodRegistry::MoveRandomTree(n) => n.get_neighbor(config, rng),
             NeighborhoodRegistry::CombineNeighborhood(n) => n.get_neighbor(config, rng),
-            NeighborhoodRegistry::BanditNeighborhood(n) => n.get_neighbor(config, rng),
             NeighborhoodRegistry::Gravitate(n) => n.get_neighbor(config, rng),
-            // NeighborhoodRegistry::Physics(n) => n.get_neighbor(config, rng),
+            NeighborhoodRegistry::Physics(n) => n.get_neighbor(config, rng),
             NeighborhoodRegistry::SwapTrees(n) => n.get_neighbor(config, rng),
-            NeighborhoodRegistry::Rotate(n) => n.get_neighbor(config, rng),
-            NeighborhoodRegistry::Slide(n) => n.get_neighbor(config, rng),
+            NeighborhoodRegistry::RotateSingleTree(n) => n.get_neighbor(config, rng),
+            NeighborhoodRegistry::RotateAllTrees(n) => n.get_neighbor(config, rng),
+            NeighborhoodRegistry::SlideRandomTree(n) => n.get_neighbor(config, rng),
             NeighborhoodRegistry::Squeeze(n) => n.get_neighbor(config, rng),
         }
     }
@@ -66,12 +67,12 @@ impl Neighborhood for NeighborhoodRegistry {
         match self {
             NeighborhoodRegistry::MoveRandomTree(n) => n.name(),
             NeighborhoodRegistry::CombineNeighborhood(n) => n.name(),
-            NeighborhoodRegistry::BanditNeighborhood(n) => n.name(),
             NeighborhoodRegistry::Gravitate(n) => n.name(),
-            // NeighborhoodRegistry::Physics(n) => n.name(),
+            NeighborhoodRegistry::Physics(n) => n.name(),
             NeighborhoodRegistry::SwapTrees(n) => n.name(),
-            NeighborhoodRegistry::Rotate(n) => n.name(),
-            NeighborhoodRegistry::Slide(n) => n.name(),
+            NeighborhoodRegistry::RotateSingleTree(n) => n.name(),
+            NeighborhoodRegistry::RotateAllTrees(n) => n.name(),
+            NeighborhoodRegistry::SlideRandomTree(n) => n.name(),
             NeighborhoodRegistry::Squeeze(n) => n.name(),
         }
     }

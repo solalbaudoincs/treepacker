@@ -1,7 +1,8 @@
-use treepacker::eval::ScoreEvaluator;
+use treepacker::eval::{Evaluator, ScoreEvaluator};
 use treepacker::init::TiledInitializer;
 use treepacker::neighborhood::{
-    BanditNeighborhood, MoveRandomTree, NeighborhoodRegistry, Rotate, Slide, SwapTrees,
+    AffineSqueeze, BanditNeighborhood, MoveRandomTree, NeighborhoodRegistry, RotateSingleTree,
+    SlideRandomTree, SwapTrees,
 };
 use treepacker::solver::{SimulatedAnnealingSolver, Solver};
 
@@ -18,22 +19,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 NeighborhoodRegistry::MoveRandomTree(MoveRandomTree::new(10, 10.0, 10.0)),
                 1.0,
             ),
-            (NeighborhoodRegistry::Slide(Slide::new(10, 10.0)), 1.0),
-            (NeighborhoodRegistry::Rotate(Rotate::new(10.0, 10)), 1.0),
+            (
+                NeighborhoodRegistry::SlideRandomTree(SlideRandomTree::new(10, 10.0, 10.0)),
+                1.0,
+            ),
+            (
+                NeighborhoodRegistry::RotateSingleTree(RotateSingleTree::new(10.0, 10)),
+                1.0,
+            ),
             (NeighborhoodRegistry::SwapTrees(SwapTrees::new(10)), 1.0),
+            (
+                NeighborhoodRegistry::Squeeze(AffineSqueeze::new(10, 10.0, 10)),
+                1.0,
+            ),
         ],
         0.9,
+        evaluator,
     );
 
-    let mut configurations = Solver::<ScoreEvaluator, BanditNeighborhood, TiledInitializer>::solve(
-        &mut solver,
-        evaluator,
-        neighborhood,
-    );
+    let mut configurations = Solver::<
+        ScoreEvaluator,
+        BanditNeighborhood<ScoreEvaluator>,
+        TiledInitializer,
+    >::solve(&mut solver, evaluator, neighborhood);
     let mut total_score = 0.0;
     for config in configurations.iter_mut() {
-        //println!("Configuration {}: {} trees", i, config.forest.len());
-        let score = config.score();
+        let score = evaluator.evaluate(config);
         total_score += score;
     }
     println!("Total Score: {}", total_score);

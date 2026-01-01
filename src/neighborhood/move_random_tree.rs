@@ -29,9 +29,13 @@ impl Neighborhood for MoveRandomTree {
             return;
         }
 
-        let side = config.square_bounding_box_area().sqrt();
+        let (width, height) = config.bounding_box_dimensions();
+        let side = width.max(height);
 
         for _ in 0..self.max_iterations {
+            if side <= f64::EPSILON {
+                break;
+            }
             let tree_idx = rng.random_range(0..tree_count);
             let old_x = config.forest[tree_idx].center_x;
             let old_y = config.forest[tree_idx].center_y;
@@ -49,11 +53,15 @@ impl Neighborhood for MoveRandomTree {
 
             let is_valid = config.check_from(tree_idx);
 
+            config.is_valid = Some(is_valid);
+
             if is_valid {
+                // Accept the new composition
                 break;
             } else {
                 // Revert
                 config.update_tree(tree_idx, old_x, old_y, old_angle);
+                config.is_valid = Some(true);
             }
         }
     }

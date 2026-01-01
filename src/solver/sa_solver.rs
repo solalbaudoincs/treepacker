@@ -35,21 +35,21 @@ impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer> 
         let solutions: Vec<Configuration> = iterations
             .par_iter()
             .map(|&n| {
-                let mut config = I::initialize(n as usize);
+                let config = I::initialize(n as usize);
                 let mut heuristic = SimulatedAnnealing::new(
-                    n as usize,
-                    3.0, // initial_temperature
-                    0.9, // acceptance_smoothing_factor
-                    0.9, // initial_acceptance_rate
-                    0.2, // stopping_probability
-                    0.9, // delta_fitness_smoothing_factor
+                    3.0,  // initial_temperature
+                    10.0, // acceptance_probability_factor
+                    0.9,  // acceptance_smoothing_factor
+                    0.9,  // initial_acceptance_rate
+                    0.2,  // stopping_probability
+                    0.9,  // delta_fitness_smoothing_factor
                     self.max_iterations,
                     eval,
                     neighborhood.clone(),
                     StdRng::from_os_rng(), // Different seed per iteration
                 );
-                heuristic.run(&mut config);
-                let score = config.score();
+                let mut config = heuristic.run(config);
+                let score = eval.evaluate(&mut config);
                 {
                     let mut scores_locked = scores.lock().unwrap();
                     scores_locked[n - 1] = score;

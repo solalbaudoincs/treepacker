@@ -8,7 +8,7 @@ from shapely.ops import unary_union
 import colorsys
 
 import pickle
-import os 
+import os
 
 
 class ChristmasTree:
@@ -59,7 +59,6 @@ def load_submission(filepath):
 
 
 def visualize():
-
     csv_path = "submission.csv"
 
     try:
@@ -72,11 +71,15 @@ def visualize():
 
     problems = sorted(df["problem"].unique())
 
-    #hash first 10 lines of the csv file
+    # hash first 10 lines of the csv file
     hsh = hash(pd.util.hash_pandas_object(df.head(10)).sum())
-    pickle_dump_path = f"submission_cache.pkl"
+    pickle_dump_path = "submission_cache.pkl"
 
-    pickle_data =  pickle.load(open(pickle_dump_path, "rb")) if os.path.exists(pickle_dump_path) else None
+    pickle_data = (
+        pickle.load(open(pickle_dump_path, "rb"))
+        if os.path.exists(pickle_dump_path)
+        else None
+    )
     if pickle_data is not None and pickle_data.get("hash") == hsh:
         problem_scores = pickle_data["problem_scores"]
         total_score = pickle_data["total_score"]
@@ -179,7 +182,8 @@ def visualize():
         fig.canvas.draw_idle()
 
     # Slider for browsing problems
-    ax_slider = plt.axes([0.2, 0.04, 0.6, 0.035])
+    axes = (0.2, 0.04, 0.6, 0.035)
+    ax_slider = plt.axes(axes)
     ax_slider.set_facecolor("#202020")
     slider = Slider(
         ax_slider,

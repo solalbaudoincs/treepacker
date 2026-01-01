@@ -37,17 +37,23 @@ impl Neighborhood for SwapTrees {
             // Swap positions, keep angles
             {
                 config.update_tree(i, t2.center_x, t2.center_y, t1.angle);
+
                 config.update_tree(j, t1.center_x, t1.center_y, t2.angle);
             }
 
-            let is_valid = { config.check_from(i) && config.check_from(j) };
+            let is_valid = config.check_from(i) && config.check_from(j);
+
+            config.is_valid = Some(is_valid);
 
             if is_valid {
-                return;
+                // Accept the new composition
+                break;
             } else {
                 // Revert
                 config.update_tree(i, t1.center_x, t1.center_y, t1.angle);
                 config.update_tree(j, t2.center_x, t2.center_y, t2.angle);
+
+                config.is_valid = Some(true);
             }
         }
     }

@@ -13,6 +13,9 @@ pub struct SimulatedAnnealing<E: Evaluator, N: Neighborhood> {
     pub cooling_rate: f64,
     pub temperature: f64,
 
+    // Hyperparameter that controls the acceptance probability and the scale of the problem in the acceptance probability function
+    pub acceptance_probability_factor: f64,
+
     pub eval: E,
     pub neighborhood: N,
     pub rng: StdRng,
@@ -40,19 +43,16 @@ pub struct SimulatedAnnealing<E: Evaluator, N: Neighborhood> {
     // Fixed iteration count
     pub max_iterations: usize,
 
-    pub best_config: Configuration,
+    pub best_config: Option<Configuration>,
     pub best_fitness: f64,
 
     pub current_score: Option<f64>,
-
-    // Buffer for old configuration to revert to if we dont accept the new one
-    pub old_config_buffer: Configuration,
 }
 
 impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
     pub fn new(
-        nb_trees: usize,
         initial_temperature: f64,
+        acceptance_probability_factor: f64,
         acceptance_smoothing_factor: f64,
         initial_acceptance_rate: f64,
         stopping_probability: f64,
@@ -68,6 +68,7 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
             initial_temperature,
             cooling_rate: 1.0, // Will be calculated after warming phase
             temperature: initial_temperature,
+            acceptance_probability_factor,
             max_iterations,
             eval,
             neighborhood,
@@ -81,10 +82,9 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
             delta_fitness_smoothing_factor,
             current_fitness_avg: None,
             iteration: 0,
-            best_config: Configuration::pre_allocate(nb_trees),
+            best_config: None,
             best_fitness: f64::INFINITY,
             current_score: None,
-            old_config_buffer: Configuration::pre_allocate(nb_trees),
         }
     }
 
@@ -151,6 +151,7 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
     }
 
     pub fn acceptance_probability(
+        acceptance_probability_factor: f64,
         current_score: f64,
         neighbor_score: f64,
         temperature: f64,
@@ -158,28 +159,31 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
         if neighbor_score < current_score {
             1.0
         } else {
-            ((current_score - neighbor_score) / temperature).exp()
+            // Normalize acceptance probability so that it doesnt depends on scale of the problem
+            // acceptance_probability_factor is a hyperparameter that controls the acceptance probability
+            (acceptance_probability_factor * (current_score - neighbor_score)
+                / (temperature * current_score))
+                .exp()
         }
     }
 
-    pub fn single_step(&mut self, config: &mut Configuration) {
-        // Store the current configuration
-        self.old_config_buffer.clone_from(config);
+    pub fn single_step(&mut self, mut config: Configuration) -> Configuration {
+        let mut neighbor = config.clone();
 
-        // Evaluate the current configuration
+        self.neighborhood.get_neighbor(&mut neighbor, &mut self.rng);
+
         let current_score = self
             .current_score
-            .get_or_insert_with(|| self.eval.evaluate(config));
+            .get_or_insert_with(|| self.eval.evaluate(&mut config));
 
-        // Get a neighbor and replace the current configuration with it
-        self.neighborhood.get_neighbor(config, &mut self.rng);
+        let neighbor_score = self.eval.evaluate(&mut neighbor);
 
-        // Evaluate the neighbor config is now the neighbor
-        let neighbor_score = self.eval.evaluate(config);
-
-        // Calculate the acceptance probability
-        let accept_prob =
-            Self::acceptance_probability(*current_score, neighbor_score, self.temperature);
+        let accept_prob = Self::acceptance_probability(
+            self.acceptance_probability_factor,
+            *current_score,
+            neighbor_score,
+            self.temperature,
+        );
 
         Self::update_avg_acceptance_rate(
             neighbor_score < *current_score,
@@ -190,16 +194,19 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
 
         let u: f64 = self.rng.random_range(0.0..1.0);
 
-        if u < accept_prob {
+        let next_config = if u < accept_prob {
             self.current_score = Some(neighbor_score);
             let current_avg_fitness = self.current_fitness_avg.get_or_insert(neighbor_score);
             *current_avg_fitness = 0.9 * (*current_avg_fitness) + 0.1 * neighbor_score;
 
             if neighbor_score < self.best_fitness {
-                self.best_config.clone_from(config);
+                self.best_config = Some(neighbor.clone());
                 self.best_fitness = neighbor_score;
             }
-        }
+            neighbor
+        } else {
+            config
+        };
 
         // Update temperature, either by cooling or by updating the temperature until the initial acceptance rate is reached
         if self.start_condition_met() {
@@ -213,6 +220,7 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
             let cur_score = *self.current_score.as_ref().unwrap();
             self.update_temperature(cur_score, neighbor_score);
         }
+        next_config
     }
 
     pub fn stop_condition_met(&self) -> bool {
@@ -232,13 +240,15 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
 }
 
 impl<E: Evaluator, N: Neighborhood> Heuristic for SimulatedAnnealing<E, N> {
-    fn run(&mut self, config: &mut Configuration) {
-        self.best_config.clone_from(config);
-        let initial_score = self.eval.evaluate(config);
+    fn run(&mut self, config: Configuration) -> Configuration {
+        let mut conf_copy = config.clone();
+        self.best_config = Some(config.clone());
+        let initial_score = self.eval.evaluate(&mut conf_copy);
         self.best_fitness = initial_score;
         self.current_score = Some(initial_score);
         while !self.stop_condition_met() {
-            self.single_step(config);
+            conf_copy = self.single_step(conf_copy);
         }
+        self.best_config.clone().unwrap_or(conf_copy)
     }
 }

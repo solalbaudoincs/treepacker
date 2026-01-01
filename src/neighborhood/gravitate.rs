@@ -33,9 +33,12 @@ impl Neighborhood for Gravitate {
 
             let is_valid = config.check_from(idx);
 
+            config.is_valid = Some(is_valid);
+
             if !is_valid {
                 // Revert
                 config.update_tree(idx, tree.center_x, tree.center_y, tree.angle);
+                config.is_valid = Some(true);
             }
         }
     }
