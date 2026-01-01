@@ -12,33 +12,27 @@ fn main() {
     let two_trees = Configuration::new(vec![t1, t2]);
     let eval = ScoreEvaluator {};
 
-    let mut solver = PavingSolver::new(200, two_trees, eval, 10);
+    println!("Starting paving solver for 150 trees...");
 
-    println!("Starting paving solver...");
-
-    // Solve for each size up to 200
-    for i in 1..=100 {
-        solver.solve(i);
-    }
+    let nb_trees = 150;
+    let mut solver = PavingSolver::new(two_trees.clone(), nb_trees, eval.clone(), 10);
+    solver.solve_best_rectangle();
 
     println!("Solver finished.");
 
-    // Save best_config_buffer to submission.csv
-    // The pool has a vector of configurations.
-    let best_configs = solver.pool.best_config_buffer.clone();
-
-    let mut submission = Submission::new(best_configs);
+    let best_config = solver.pool.config_buffer.clone();
+    
+    let mut submission = Submission::new(vec![best_config.clone()]);
     if let Err(e) = submission.save_csv("submission.csv") {
         eprintln!("Error saving CSV: {}", e);
     } else {
         println!("Saved result to submission.csv");
     }
 
-    // Print stats for the largest valid one
-    if let Some(best) = solver.pool.best_config_buffer.last() {
-        if !best.forest.is_empty() {
-            let (w, h) = best.bounding_box_dimensions();
-            println!("Max Config ({} trees): {} x {}", best.forest.len(), w, h);
-        }
+    // Print stats
+    if !best_config.forest.is_empty() {
+        let (w, h) = best_config.bounding_box_dimensions();
+        let score = w.max(h).powi(2) / nb_trees as f64;
+        println!("Config ({} trees): {} x {}, score: {}", best_config.forest.len(), w, h, score);
     }
 }

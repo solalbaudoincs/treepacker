@@ -15,3 +15,6 @@ pub use sa_solver::SimulatedAnnealingSolver;
 
 pub mod paving;
 pub use paving::PavingSolver;
+
+pub mod two_tree_objective;
+pub use two_tree_objective::TwoTreeLineObjective;

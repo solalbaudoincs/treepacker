@@ -1,6 +1,6 @@
 import pandas as pd
 import matplotlib.pyplot as plt
-from matplotlib.widgets import Slider
+from matplotlib.widgets import TextBox
 from matplotlib.animation import FuncAnimation
 from shapely import affinity
 from shapely.geometry import Polygon
@@ -122,23 +122,15 @@ def visualize():
     ax.set_facecolor("#0b0b0b")
     plt.subplots_adjust(bottom=0.22)
 
-    # State for animated background
-    bg_state = {"hue": 0.0, "current_problem": problems[0]}
+    # State for current problem
+    bg_state = {"current_problem": problems[0]}
 
-    def get_animated_bg_color(hue):
-        """Generate a smooth color based on hue (0-1)"""
-        # Use low saturation and low value for a subtle dark background
-        r, g, b = colorsys.hsv_to_rgb(hue, 0.4, 0.12)
-        return (r, g, b)
-
-    def update_plot(problem_num, bg_color=None):
+    def update_plot(problem_num):
         ax.clear()
 
         # Set background color
-        if bg_color is None:
-            bg_color = get_animated_bg_color(bg_state["hue"])
-        ax.set_facecolor(bg_color)
-        fig.patch.set_facecolor(bg_color)
+        ax.set_facecolor("#0b0b0b")
+        fig.patch.set_facecolor("#0b0b0b")
 
         subset = df[df["problem"] == problem_num]
         polygons = []
@@ -181,42 +173,38 @@ def visualize():
         ax.axis("off")
         fig.canvas.draw_idle()
 
-    # Slider for browsing problems
-    axes = (0.2, 0.04, 0.6, 0.035)
-    ax_slider = plt.axes(axes)
-    ax_slider.set_facecolor("#202020")
-    slider = Slider(
-        ax_slider,
-        "Problem",
-        problems[0],
-        problems[-1],
-        valinit=problems[0],
-        valstep=1,
-        color="#d35400",
+    # TextBox for entering problem number
+    axes = (0.35, 0.04, 0.3, 0.05)
+    ax_textbox = plt.axes(axes)
+    ax_textbox.set_facecolor("#202020")
+    textbox = TextBox(
+        ax_textbox,
+        "Problem: ",
+        initial=str(problems[0]),
+        color="#202020",
+        hovercolor="#303030",
+        label_pad=0.01,
     )
     try:
-        slider.label.set_color("white")
-        slider.valtext.set_color("white")
+        textbox.label.set_color("white")
+        textbox.text_disp.set_color("white")
     except Exception:
-        # Some Matplotlib versions may not expose label/valtext immediately
         pass
 
-    def on_slider_change(val):
-        bg_state["current_problem"] = int(val)
-        update_plot(int(val))
+    def on_textbox_submit(text):
+        try:
+            problem_num = int(text)
+            if problem_num in problems:
+                bg_state["current_problem"] = problem_num
+                update_plot(problem_num)
+            else:
+                print(f"Problem {problem_num} not found. Available: {min(problems)}-{max(problems)}")
+                textbox.set_val(str(bg_state["current_problem"]))
+        except ValueError:
+            print(f"Invalid input: '{text}'. Please enter a number.")
+            textbox.set_val(str(bg_state["current_problem"]))
 
-    slider.on_changed(on_slider_change)
-
-    # Animation function for background color
-    def animate_background(frame):
-        bg_state["hue"] = (bg_state["hue"] + 0.005) % 1.0  # Slow color cycle
-        update_plot(bg_state["current_problem"])
-        return []
-
-    # Create animation (updates every 100ms)
-    FuncAnimation(
-        fig, animate_background, interval=100, blit=False, cache_frame_data=False
-    )
+    textbox.on_submit(on_textbox_submit)
 
     # Initial plot
     update_plot(problems[0])
@@ -243,7 +231,7 @@ def visualize():
         spine.set_color("#333333")
     plt.tight_layout()
 
-    print("UI Started. Use the slider to browse problems.")
+    print("UI Started. Enter a problem number and press Enter to view it.")
     plt.show()
 
 

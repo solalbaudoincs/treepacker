@@ -3,49 +3,110 @@ use crate::eval::Evaluator;
 use crate::prelude::{ChristmasTree, Configuration, MAX_TREE_HEIGHT, MAX_TREE_WIDTH};
 
 pub struct PavingSolverPool {
-    pub line_buffer: Vec<Vec<ChristmasTree>>,
-    pub config_buffer: Vec<Configuration>,
-    pub best_config_buffer: Vec<Configuration>,
+    pub line_buffer: Vec<ChristmasTree>,
+    pub config_buffer: Configuration,
 }
 
 impl PavingSolverPool {
-    pub fn new(nb_configs: usize) -> Self {
+    pub fn new(nb_trees: usize) -> Self {
         Self {
-            line_buffer: (0..nb_configs)
-                .map(|nb_trees| Vec::with_capacity(nb_trees))
-                .collect(),
-            config_buffer: (0..nb_configs)
-                .map(|nb_trees| Configuration::pre_allocate(nb_trees))
-                .collect(),
-            best_config_buffer: (0..nb_configs)
-                .map(|nb_trees| Configuration::pre_allocate(nb_trees))
-                .collect(),
+            line_buffer: Vec::with_capacity(nb_trees/2),
+            config_buffer: Configuration::pre_allocate(nb_trees),
         }
     }
 }
 
 pub struct PavingSolver<E: Evaluator> {
-    pub max_iterations: usize,
-    pub two_trees: Configuration,
+    pub two_trees_config: Configuration,
+    pub nb_trees: usize,
     pub pool: PavingSolverPool,
     pub evaluator: E,
     pub precision: usize,
+    pub dx: Option<f64>,
+    pub dy: Option<f64>,
 }
 
 impl<E: Evaluator> PavingSolver<E> {
     pub fn new(
-        max_iterations: usize,
-        two_trees: Configuration,
+        two_trees_config: Configuration,
+        nb_trees: usize,
         evaluator: E,
         precision: usize,
     ) -> Self {
         Self {
-            max_iterations,
-            two_trees,
-            pool: PavingSolverPool::new(200),
+            two_trees_config,
+            nb_trees,
+            pool: PavingSolverPool::new(nb_trees),
             evaluator,
             precision,
+            dx: None,
+            dy: None,
         }
+    }
+
+    pub fn create_initial_two_trees_config(tree: ChristmasTree, precision: usize) -> Configuration {
+        let mut config = Configuration::new(vec![tree.clone()]);
+        
+        // Calculate optimal dx using squeeze logic
+        let tree2 = Self::_compute_two_trees_config(&config, precision);
+        config.add_tree(tree2);
+
+        config
+    }
+    
+    /// Computes the optimal horizontal displacement between two trees
+    ///
+    /// # Arguments
+    ///
+    /// * `tree` - The first tree
+    /// * `precision` - The power of 10 to use for the precision of the displacement
+    ///
+    /// # Returns
+    ///
+    /// * `tree2` - The second tree positioned optimally next to the first
+    fn _compute_two_trees_config(config: &Configuration, precision: usize) -> ChristmasTree {
+
+        let tree1 = config.forest[0].clone();
+        
+        // Create the second tree rotated 180 degrees
+        let mut tree2 = tree1.clone();
+        
+        // Initial placement: far enough to avoid collision
+        let mut shift_x = tree1.center_x + MAX_TREE_WIDTH * 2.0;
+        tree2.center_x += shift_x;
+        tree2.angle += 180.0;
+        
+        // Squeeze logic: progressively move tree2 closer to tree1
+        let mut step = 0.5;
+        for _ in 0..precision {
+            loop {
+                tree2.center_x -= step;
+                
+                if !config.check_collision_with_trees(&[tree2]) {
+                    shift_x -= step;
+                } else {
+                    // Collision detected, move back
+                    tree2.center_x += step;
+                    break;
+                }
+            }
+            step /= 10.0;
+        }
+        
+        tree2
+    }
+
+    /// This method takes a configuration with two trees and returns a configuration
+    /// with a line of trees paved from the two trees configuration forming a line
+    pub fn solve_best_line(&mut self)  {
+        self.pool.line_buffer.clear();
+        
+        Self::get_rows(
+            self.nb_trees / 2,
+            &self.two_trees_config,
+            &mut self.pool.line_buffer,
+            self.precision,
+        );
     }
 
     /// This method takes a configuration with two trees and returns a vector of configurations
@@ -55,94 +116,144 @@ impl<E: Evaluator> PavingSolver<E> {
     ///
     /// * `nb_trees` - The number of trees to pave a rectangle
     ///
-    pub fn solve(&mut self, nb_trees: usize) {
-        for nb_two_trees in 1..=nb_trees / 2 {
-            // We only create rectangles if the number of trees is a multiple of the line width
-            // Width = nb_two_trees * 2
-            self.pool.config_buffer[nb_trees].clear();
-            self.pool.line_buffer[nb_trees].clear();
-
-            if nb_trees % (nb_two_trees * 2) == 0 {
-                Self::get_line(
-                    nb_two_trees,
-                    &self.two_trees,
-                    &mut self.pool.config_buffer[nb_trees],
-                    &mut self.pool.line_buffer[nb_trees],
-                    self.precision,
-                );
-                Self::get_rectangle(
-                    nb_trees,
-                    &self.pool.line_buffer[nb_trees],
-                    &mut self.pool.config_buffer[nb_trees],
-                    self.precision,
-                );
-                let score = self
-                    .evaluator
-                    .evaluate(&mut self.pool.config_buffer[nb_trees]);
-                let best_score = self
-                    .evaluator
-                    .evaluate(&mut self.pool.best_config_buffer[nb_trees]);
-
-                println!("Generated config for {} trees: score = {}", nb_trees, score);
-
-                if score < best_score {
-                    println!(
-                        "New best score for {} trees: {} (was {})",
-                        nb_trees, score, best_score
-                    );
-                    self.pool.best_config_buffer[nb_trees]
-                        .clone_from(&self.pool.config_buffer[nb_trees]);
-                } else if best_score.is_infinite() && score.is_finite() {
-                    // Handle NaN or explicit update if logic above failed for some reason
-                    println!("First valid score for {} trees: {}", nb_trees, score);
-                    self.pool.best_config_buffer[nb_trees]
-                        .clone_from(&self.pool.config_buffer[nb_trees]);
-                }
+    pub fn solve_best_rectangle(&mut self) {
+        // Calculate the dimensions of the two-trees pattern
+        let (pattern_width, pattern_height) = self.two_trees_config.bounding_box_dimensions();
+        
+        // We have nb_trees / 2 two-tree configurations to place
+        let nb_two_tree_configs = self.nb_trees / 2;
+        
+        // Find the optimal grid layout (most square-like)
+        let (best_cols, best_rows) = Self::find_best_grid_layout(
+            nb_two_tree_configs,
+            pattern_width,
+            pattern_height,
+        );
+        
+        println!("Optimal layout for {} trees: {} cols x {} rows (two-tree configs)", 
+                 self.nb_trees, best_cols, best_rows);
+        
+        // Build the configuration with the optimal layout
+        self.pool.config_buffer.clear();
+        self.pool.line_buffer.clear();
+        
+        // Create a line with best_cols two-tree configs
+        Self::get_rows(
+            best_cols,
+            &self.two_trees_config,
+            &mut self.pool.line_buffer,
+            self.precision,
+        );
+        
+        // Stack best_rows lines to form the rectangle
+        Self::get_rectangle(
+            best_rows,
+            &self.two_trees_config,
+            &self.pool.line_buffer,
+            &mut self.pool.config_buffer,
+            self.precision,
+        );
+        
+        let score = self
+            .evaluator
+            .evaluate(&mut self.pool.config_buffer);
+        
+        println!("Generated config for {} trees: score = {}", self.nb_trees, score);
+        
+    }
+    
+    /// Find the best grid layout (cols x rows) to make the most square-like shape
+    /// 
+    /// # Arguments
+    /// 
+    /// * `nb_configs` - Total number of two-tree configurations to place
+    /// * `config_width` - Width of one two-tree configuration
+    /// * `config_height` - Height of one two-tree configuration
+    ///
+    /// # Returns
+    ///
+    /// * `(cols, rows)` - The number of columns and rows that make the most square shape
+    fn find_best_grid_layout(nb_configs: usize, config_width: f64, config_height: f64) -> (usize, usize) {
+        let mut best_cols = 1;
+        let mut best_rows = nb_configs;
+        let mut best_ratio_diff = f64::INFINITY;
+        
+        // Try all divisors of nb_configs
+        for cols in 1..=nb_configs {
+            let rows = nb_configs / cols;
+            let total_width = cols as f64 * config_width;
+            let total_height = rows as f64 * config_height;
+            
+            // Calculate how far from square (ratio 1:1) this layout is
+            let ratio = total_width / total_height;
+            let ratio_diff = (ratio - 1.0).abs();
+            
+            if ratio_diff < best_ratio_diff {
+                best_ratio_diff = ratio_diff;
+                best_cols = cols;
+                best_rows = rows;
             }
         }
+        
+        (best_cols, best_rows)
     }
 
     /// Modifies the configuration to contain a line of trees from the configuration of two trees
     ///
     /// # Arguments
     ///
-    /// * `nb_two_trees` - The number of two trees configurations in the line
+    /// * `nb_configs` - The number of two trees configurations in the line
     /// * `two_trees_config` - The configuration of two trees
-    /// * `config` - The configuration to modify
     /// * `line` - We also create a line of trees to use it latter
     ///
-    fn get_line(
-        nb_two_trees: usize,
+    fn get_rows(
+        nb_rows: usize,
         two_trees_config: &Configuration,
-        config: &mut Configuration,
         line: &mut Vec<ChristmasTree>,
         precision: usize,
     ) {
-        let dx = Self::compute_dx(two_trees_config, precision);
-        for i in 0..nb_two_trees {
+        let dx = Self::_compute_dx(two_trees_config, precision);
+        for i in 0..nb_rows {
             for tree in two_trees_config.forest.clone() {
                 let mut new_tree = tree.clone();
                 new_tree.center_x += dx * i as f64;
                 line.push(new_tree);
+            }
+        }
+    }
+
+    fn get_rectangle(
+        nb_rows: usize,
+        two_trees_config: &Configuration,
+        line_config: &Vec<ChristmasTree>,
+        config: &mut Configuration,
+        precision: usize,
+    ) {
+
+        let dy = Self::_compute_dy(two_trees_config, precision);
+        for i in 0..nb_rows {
+            for tree in line_config {
+                let mut new_tree = tree.clone();
+                new_tree.center_y += dy * (i + 1) as f64;
                 config.add_tree(new_tree);
             }
         }
     }
 
-    /// Computes the displacement to place the two trees configuration in the line
+    /// Computes the displacement to place the configuration in the line
     ///
     /// # Arguments
     ///
-    /// * `two_trees_config` - The configuration of two trees
+    /// * `config` - The configuration of trees
     /// * `precision` - The power of 10 to use for the precision of the displacement
     ///
     /// # Returns
     ///
     /// * `dx` - The displacement to place the two trees configuration in the line
-    fn compute_dx(two_trees_config: &Configuration, precision: usize) -> f64 {
-        let (_, _, pattern_max_x, _) = two_trees_config.bounding_box();
+    fn _compute_dx(config: &Configuration, precision: usize) -> f64 {
+        let (_, _, pattern_max_x, _) = config.bounding_box();
 
-        let mut candidates = two_trees_config.forest.clone();
+        let mut candidates = config.forest.clone();
 
         // Initial placement: Avoid touching trees
         let mut shift_x = pattern_max_x + MAX_TREE_WIDTH;
@@ -155,11 +266,10 @@ impl<E: Evaluator> PavingSolver<E> {
         let mut step = 0.5;
         for _ in 0..precision {
             loop {
-                // Check if valid
                 for tree in &mut candidates {
                     tree.center_x -= step;
                 }
-                if !two_trees_config.check_collision_with_trees(&candidates) {
+                if !config.check_collision_with_trees(&candidates) {
                     shift_x -= step;
                 } else {
                     // Return to the previous position
@@ -175,27 +285,18 @@ impl<E: Evaluator> PavingSolver<E> {
         shift_x
     }
 
-    fn get_rectangle(
-        nb_trees_total: usize,
-        line_config: &Vec<ChristmasTree>,
-        config: &mut Configuration,
-        precision: usize,
-    ) {
-        let dy = Self::compute_dy(config, precision);
-        let nb_lines = nb_trees_total / line_config.len();
-        for i in 0..nb_lines {
-            for tree in line_config {
-                let mut new_tree = tree.clone();
-                new_tree.center_y += dy * (i + 1) as f64;
-                config.add_tree(new_tree);
-            }
-        }
-    }
+    /// Computes the displacement to place the configuration in a column
+    ///
+    /// # Arguments
+    /// * `config`
+    /// * `precision` - The power of 10 to use for the precision of the displacement
+    /// 
+    /// # Returns
+    /// * `dy` - The displacement to place the two trees configuration in the column
+    fn _compute_dy(config: &Configuration, precision: usize) -> f64 {
+        let (_, _, _, pattern_max_y) = config.bounding_box();
 
-    fn compute_dy(line_config: &Configuration, precision: usize) -> f64 {
-        let (_, _, _, pattern_max_y) = line_config.bounding_box();
-
-        let mut candidates = line_config.forest.clone();
+        let mut candidates = config.forest.clone();
 
         // Initial placement: Avoid touching trees
         let mut shift_y = pattern_max_y + MAX_TREE_HEIGHT;
@@ -204,17 +305,16 @@ impl<E: Evaluator> PavingSolver<E> {
             tree.center_y += shift_y;
         }
 
+
         // Squeeze logic
         let mut step = 0.5;
         for _ in 0..precision {
             loop {
-                // Check if valid
                 for tree in &mut candidates {
                     tree.center_y -= step;
                 }
 
-                if !line_config.check_collision_with_trees(&candidates) {
-                    println!("Shift y: {}", shift_y);
+                if !config.check_collision_with_trees(&candidates) {
                     shift_y -= step;
                 } else {
                     // Return to the previous position

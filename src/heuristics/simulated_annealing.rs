@@ -194,8 +194,8 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
 
         let u: f64 = self.rng.random_range(0.0..1.0);
 
-        if neighbor_score < self.best_fitness {
-            self.best_config = Some(config.clone());
+        if neighbor_score < self.best_fitness && neighbor_score < f64::INFINITY {
+            self.best_config = Some(neighbor.clone());
             self.best_fitness = neighbor_score;
         }
 
