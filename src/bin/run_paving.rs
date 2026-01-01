@@ -12,7 +12,7 @@ fn main() {
     let two_trees = Configuration::new(vec![t1, t2]);
     let eval = ScoreEvaluator {};
 
-    let mut solver = PavingSolver::new(200, two_trees, eval);
+    let mut solver = PavingSolver::new(200, two_trees, eval, 10);
 
     println!("Starting paving solver...");
 

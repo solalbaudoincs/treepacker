@@ -29,15 +29,22 @@ pub struct PavingSolver<E: Evaluator> {
     pub two_trees: Configuration,
     pub pool: PavingSolverPool,
     pub evaluator: E,
+    pub precision: usize,
 }
 
 impl<E: Evaluator> PavingSolver<E> {
-    pub fn new(max_iterations: usize, two_trees: Configuration, evaluator: E) -> Self {
+    pub fn new(
+        max_iterations: usize,
+        two_trees: Configuration,
+        evaluator: E,
+        precision: usize,
+    ) -> Self {
         Self {
             max_iterations,
             two_trees,
             pool: PavingSolverPool::new(200),
             evaluator,
+            precision,
         }
     }
 
@@ -61,11 +68,13 @@ impl<E: Evaluator> PavingSolver<E> {
                     &self.two_trees,
                     &mut self.pool.config_buffer[nb_trees],
                     &mut self.pool.line_buffer[nb_trees],
+                    self.precision,
                 );
                 Self::get_rectangle(
                     nb_trees,
                     &self.pool.line_buffer[nb_trees],
                     &mut self.pool.config_buffer[nb_trees],
+                    self.precision,
                 );
                 let score = self
                     .evaluator
@@ -107,8 +116,9 @@ impl<E: Evaluator> PavingSolver<E> {
         two_trees_config: &Configuration,
         config: &mut Configuration,
         line: &mut Vec<ChristmasTree>,
+        precision: usize,
     ) {
-        let dx = Self::compute_dx(two_trees_config);
+        let dx = Self::compute_dx(two_trees_config, precision);
         for i in 0..nb_two_trees {
             for tree in two_trees_config.forest.clone() {
                 let mut new_tree = tree.clone();
@@ -124,11 +134,12 @@ impl<E: Evaluator> PavingSolver<E> {
     /// # Arguments
     ///
     /// * `two_trees_config` - The configuration of two trees
+    /// * `precision` - The power of 10 to use for the precision of the displacement
     ///
     /// # Returns
     ///
     /// * `dx` - The displacement to place the two trees configuration in the line
-    fn compute_dx(two_trees_config: &Configuration) -> f64 {
+    fn compute_dx(two_trees_config: &Configuration, precision: usize) -> f64 {
         let (_, _, pattern_max_x, _) = two_trees_config.bounding_box();
 
         let mut candidates = two_trees_config.forest.clone();
@@ -142,7 +153,7 @@ impl<E: Evaluator> PavingSolver<E> {
 
         // Squeeze logic
         let mut step = 0.5;
-        for _ in 0..10 {
+        for _ in 0..precision {
             loop {
                 // Check if valid
                 for tree in &mut candidates {
@@ -168,8 +179,9 @@ impl<E: Evaluator> PavingSolver<E> {
         nb_trees_total: usize,
         line_config: &Vec<ChristmasTree>,
         config: &mut Configuration,
+        precision: usize,
     ) {
-        let dy = Self::compute_dy(config);
+        let dy = Self::compute_dy(config, precision);
         let nb_lines = nb_trees_total / line_config.len();
         for i in 0..nb_lines {
             for tree in line_config {
@@ -180,7 +192,7 @@ impl<E: Evaluator> PavingSolver<E> {
         }
     }
 
-    fn compute_dy(line_config: &Configuration) -> f64 {
+    fn compute_dy(line_config: &Configuration, precision: usize) -> f64 {
         let (_, _, _, pattern_max_y) = line_config.bounding_box();
 
         let mut candidates = line_config.forest.clone();
@@ -194,7 +206,7 @@ impl<E: Evaluator> PavingSolver<E> {
 
         // Squeeze logic
         let mut step = 0.5;
-        for _ in 0..10 {
+        for _ in 0..precision {
             loop {
                 // Check if valid
                 for tree in &mut candidates {
