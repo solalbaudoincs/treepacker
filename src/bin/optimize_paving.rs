@@ -1,23 +1,24 @@
 use treepacker::collision_motor::christmas_tree::ChristmasTree;
 use treepacker::eval::{AreaEvaluator};
-use treepacker::heuristics::BayesianOptimizer;
+use treepacker::heuristics::SimplexOptimizer;
 use treepacker::solver::paving::PavingSolver;
-use treepacker::solver::two_tree_objective::TwoTreeLineObjective;
+use treepacker::objectives::{TwoTreeLineObjective, TwoTreeAreaObjective};
 use treepacker::submission_io::submission::Submission;
 
 fn main() {
     let precision = 5;
     let eval = AreaEvaluator {};
-    let optimizer = BayesianOptimizer::new(1000, 42);
+    // Use Simplex/Nelder-Mead optimization
+    let optimizer = SimplexOptimizer::new(10000);
     
     let angle_range = (0.0, 360.0);
-    let y_range = (0.0, 0.5);
+    let y_range = (-0.7, 0.7);
 
     // 1. Run optimization once for a reference tree count
-    let nb_trees_ref = 50;
-    println!("=== Running Bayesian Optimization for {} trees ===", nb_trees_ref);
+    let nb_trees_ref = 100;
+    println!("=== Running Simplex Optimization for {} trees ===", nb_trees_ref);
     
-    let objective = TwoTreeLineObjective::new(nb_trees_ref, precision, eval.clone());
+    let objective = TwoTreeAreaObjective::new(nb_trees_ref, precision, eval.clone());
     
     let (best_params, best_score) =
         optimizer.optimize(angle_range, y_range, move |x| objective.score(x));
@@ -37,13 +38,13 @@ fn main() {
     let mut all_configs = Vec::new();
 
     // 3. Use this two-trees config to create rectangles for all tree counts
-    for nb_trees in 2..=200 {
+    for nb_trees in 2..=201 {
         if nb_trees % 10 == 0 {
             println!("Processing {} trees...", nb_trees);
         }
         
         let mut solver = PavingSolver::new(two_trees_config.clone(), nb_trees, eval.clone(), precision);
-        solver.solve_best_rectangle();
+        solver.pave_rectangle();
 
         all_configs.push(solver.pool.config_buffer.clone());
     }

@@ -1,6 +1,6 @@
 // This module take a regulare configuration with two trees and paves a rectangle with them
 use crate::eval::Evaluator;
-use crate::prelude::{ChristmasTree, Configuration, MAX_TREE_HEIGHT, MAX_TREE_WIDTH};
+use crate::prelude::{ChristmasTree, Configuration, TREE_RADIUS};
 
 pub struct PavingSolverPool {
     pub line_buffer: Vec<ChristmasTree>,
@@ -72,7 +72,7 @@ impl<E: Evaluator> PavingSolver<E> {
         let mut tree2 = tree1.clone();
         
         // Initial placement: far enough to avoid collision
-        let mut shift_x = tree1.center_x + MAX_TREE_WIDTH * 2.0;
+        let mut shift_x = tree1.center_x + TREE_RADIUS * 3.0;
         tree2.center_x += shift_x;
         tree2.angle += 180.0;
         
@@ -98,7 +98,7 @@ impl<E: Evaluator> PavingSolver<E> {
 
     /// This method takes a configuration with two trees and returns a configuration
     /// with a line of trees paved from the two trees configuration forming a line
-    pub fn solve_best_line(&mut self)  {
+    pub fn pave_line(&mut self)  {
         self.pool.line_buffer.clear();
         
         Self::get_rows(
@@ -116,7 +116,7 @@ impl<E: Evaluator> PavingSolver<E> {
     ///
     /// * `nb_trees` - The number of trees to pave a rectangle
     ///
-    pub fn solve_best_rectangle(&mut self) {
+    pub fn pave_rectangle(&mut self) {
         // Calculate the dimensions of the two-trees pattern
         let (pattern_width, pattern_height) = self.two_trees_config.bounding_box_dimensions();
         
@@ -145,6 +145,14 @@ impl<E: Evaluator> PavingSolver<E> {
             self.precision,
         );
         
+        // Check score after line creation
+        let mut line_config = Configuration::new(self.pool.line_buffer.clone());
+        let line_score = self.evaluator.evaluate(&mut line_config);
+        
+        if line_score.is_infinite() {
+            println!("[ERROR] Line configuration failed (inf score) after get_rows for {} trees!", self.nb_trees);
+        }
+        
         // Stack best_rows lines to form the rectangle
         Self::get_rectangle(
             best_rows,
@@ -157,6 +165,10 @@ impl<E: Evaluator> PavingSolver<E> {
         let score = self
             .evaluator
             .evaluate(&mut self.pool.config_buffer);
+        
+        if score.is_infinite() {
+            println!("[ERROR] Rectangle configuration failed (inf score) after get_rectangle for {} trees!", self.nb_trees);
+        }
         
         println!("Generated config for {} trees: score = {}", self.nb_trees, score);
         
@@ -256,7 +268,7 @@ impl<E: Evaluator> PavingSolver<E> {
         let mut candidates = config.forest.clone();
 
         // Initial placement: Avoid touching trees
-        let mut shift_x = pattern_max_x + MAX_TREE_WIDTH;
+        let mut shift_x = pattern_max_x + TREE_RADIUS * 3.0;
 
         for tree in &mut candidates {
             tree.center_x += shift_x;
@@ -299,7 +311,7 @@ impl<E: Evaluator> PavingSolver<E> {
         let mut candidates = config.forest.clone();
 
         // Initial placement: Avoid touching trees
-        let mut shift_y = pattern_max_y + MAX_TREE_HEIGHT;
+        let mut shift_y = pattern_max_y + TREE_RADIUS * 3.0;
 
         for tree in &mut candidates {
             tree.center_y += shift_y;

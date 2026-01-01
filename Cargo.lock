@@ -1789,6 +1789,8 @@ dependencies = [
 name = "treepacker"
 version = "0.1.0"
 dependencies = [
+ "argmin",
+ "argmin-math",
  "coarse-prof",
  "csv",
  "egobox-ego",

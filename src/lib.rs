@@ -11,5 +11,6 @@ pub mod neighborhood;
 pub mod prelude;
 pub mod solver;
 pub mod submission_io;
+pub mod objectives;
 #[cfg(test)]
 pub mod tests;

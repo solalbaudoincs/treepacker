@@ -16,7 +16,7 @@ fn main() {
 
     let nb_trees = 150;
     let mut solver = PavingSolver::new(two_trees.clone(), nb_trees, eval.clone(), 10);
-    solver.solve_best_rectangle();
+    solver.pave_rectangle();
 
     println!("Solver finished.");
 

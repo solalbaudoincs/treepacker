@@ -14,6 +14,8 @@ indicatif = { version = "0.18.3", features = ["rayon"] }
 coarse-prof = { version = "0.2", optional = true }
 ndarray = "0.16.1"
 egobox-ego = "0.34.1"
+argmin = "0.11"
+argmin-math = "0.5.1"
 
 [profile.release]
 debug = true
