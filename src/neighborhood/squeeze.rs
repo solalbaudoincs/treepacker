@@ -11,27 +11,36 @@ pub struct AffineSqueeze {
 impl Neighborhood for AffineSqueeze {
     fn get_neighbor(&mut self, config: &Configuration, _rng: &mut StdRng) -> Configuration {
         //affine transform that squeezes the configuration towards the center
-        let mut new_forest = {
+        let mut new_config = {
             profile!("Squeeze::clone_forest");
-            config.forest.clone()
+            config.clone()
         };
 
-        let (min_x, min_y, max_x, max_y) = config.bounding_box();
-        let center_x = (min_x + max_x) / 2.0;
-        let center_y = (min_y + max_y) / 2.0;
-        {
-            profile!("Squeeze::update");
-            for tree in new_forest.iter_mut() {
-                tree.center_x += (center_x - tree.center_x) * self.step;
-                tree.center_y += (center_y - tree.center_y) * self.step;
+        
+        // Limit iterations to prevent freezing if step is very small
+        for _ in 0..1000 {
+            for id in 0..new_config.forest.len() {
+                let (min_x, min_y, max_x, max_y) = new_config.bounding_box();
+                let center_x = (min_x + max_x) / 2.0;
+                let center_y = (min_y + max_y) / 2.0;
+                let (old_x, old_y, old_angle) = {
+                    let tree = &new_config.forest[id];
+                    (tree.center_x, tree.center_y, tree.angle)
+                };
+
+                let new_x = old_x + (center_x - old_x) * self.step;
+                let new_y = old_y + (center_y - old_y) * self.step;
+
+                new_config.update_tree(id, new_x, new_y, old_angle);
+
+                if !new_config.check_from(id) {
+                    // Revert this tree and return the last valid state
+                    new_config.update_tree(id, old_x, old_y, old_angle);
+                    return new_config;
+                }
             }
         }
-        let new_config = Configuration::new(new_forest, config.n);
-        if new_config.check() {
-            new_config
-        } else {
-            config.clone()
-        }
+        new_config
     }
     fn name(&self) -> String {
         String::from("AffineSqueeze")
