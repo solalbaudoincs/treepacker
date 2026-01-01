@@ -51,7 +51,7 @@ impl Configuration {
         self.rtree.insert(new_wrapper);
     }
 
-    pub fn bounding_box_dimensions(&self) -> (f64, f64) {
+    pub fn bounding_box(&self) -> (f64, f64, f64, f64) {
         let mut min_x = f64::INFINITY;
         let mut min_y = f64::INFINITY;
         let mut max_x = f64::NEG_INFINITY;
@@ -64,6 +64,11 @@ impl Configuration {
             max_x = max_x.max(envelope.upper()[0]);
             max_y = max_y.max(envelope.upper()[1]);
         }
+        (min_x, min_y, max_x, max_y)
+    }
+
+    pub fn bounding_box_dimensions(&self) -> (f64, f64) {
+        let (min_x, min_y, max_x, max_y) = self.bounding_box();
 
         if min_x == f64::INFINITY {
             (0.0, 0.0)
