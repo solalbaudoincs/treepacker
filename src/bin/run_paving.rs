@@ -15,7 +15,7 @@ fn main() {
     println!("Starting paving solver for 150 trees...");
 
     let nb_trees = 150;
-    let mut solver = PavingSolver::new(two_trees.clone(), nb_trees, eval.clone(), 10);
+    let mut solver = PavingSolver::new(two_trees.clone(), nb_trees, 10);
     solver.pave_rectangle();
 
     println!("Solver finished.");

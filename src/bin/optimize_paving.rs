@@ -18,7 +18,7 @@ fn main() {
     let nb_trees_ref = 100;
     println!("=== Running Simplex Optimization for {} trees ===", nb_trees_ref);
     
-    let objective = TwoTreeAreaObjective::new(nb_trees_ref, precision, eval.clone());
+    let objective = TwoTreeLineObjective::new(nb_trees_ref, precision, eval.clone());
     
     let (best_params, best_score) =
         optimizer.optimize(angle_range, y_range, move |x| objective.score(x));
@@ -31,7 +31,7 @@ fn main() {
 
     // 2. Create the optimal two-trees configuration with these parameters
     let tree1 = ChristmasTree::new(0.0, best_dy, best_angle);
-    let two_trees_config = PavingSolver::<AreaEvaluator>::create_initial_two_trees_config(tree1, precision);
+    let two_trees_config = PavingSolver::create_initial_two_trees_config(tree1, precision);
     
     println!("\n=== Creating rectangles for all tree counts ===");
 
@@ -43,7 +43,7 @@ fn main() {
             println!("Processing {} trees...", nb_trees);
         }
         
-        let mut solver = PavingSolver::new(two_trees_config.clone(), nb_trees, eval.clone(), precision);
+        let mut solver = PavingSolver::new(two_trees_config.clone(), nb_trees, precision);
         solver.pave_rectangle();
 
         all_configs.push(solver.pool.config_buffer.clone());

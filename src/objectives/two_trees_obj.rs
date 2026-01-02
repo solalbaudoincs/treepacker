@@ -39,12 +39,12 @@ impl TwoTreeLineObjective {
         
         let tree1 = ChristmasTree::new(0.0, dy, angle);
         
-        let config = PavingSolver::<AreaEvaluator>::
+        let config = PavingSolver::
             create_initial_two_trees_config(tree1, self.precision);
 
         // 3. Create PavingSolver and solve
         let mut solver = PavingSolver::
-            new(config, self.nb_trees, self.evaluator.clone(), self.precision);
+            new(config, self.nb_trees, self.precision);
         
         solver.pave_line();
         
@@ -98,12 +98,12 @@ impl TwoTreeAreaObjective {
         
         let tree1 = ChristmasTree::new(0.0, dy, angle);
         
-        let config = PavingSolver::<AreaEvaluator>::
+        let config = PavingSolver::
             create_initial_two_trees_config(tree1, self.precision);
 
         // 3. Create PavingSolver and solve
         let mut solver = PavingSolver::
-            new(config, self.nb_trees, self.evaluator.clone(), self.precision);
+            new(config, self.nb_trees, self.precision);
         
         solver.pave_rectangle();
         

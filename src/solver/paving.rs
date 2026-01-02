@@ -1,5 +1,4 @@
 // This module take a regulare configuration with two trees and paves a rectangle with them
-use crate::eval::Evaluator;
 use crate::prelude::{ChristmasTree, Configuration, TREE_RADIUS};
 
 pub struct PavingSolverPool {
@@ -16,28 +15,25 @@ impl PavingSolverPool {
     }
 }
 
-pub struct PavingSolver<E: Evaluator> {
+pub struct PavingSolver {
     pub two_trees_config: Configuration,
     pub nb_trees: usize,
     pub pool: PavingSolverPool,
-    pub evaluator: E,
     pub precision: usize,
     pub dx: Option<f64>,
     pub dy: Option<f64>,
 }
 
-impl<E: Evaluator> PavingSolver<E> {
+impl PavingSolver {
     pub fn new(
         two_trees_config: Configuration,
         nb_trees: usize,
-        evaluator: E,
         precision: usize,
     ) -> Self {
         Self {
             two_trees_config,
             nb_trees,
             pool: PavingSolverPool::new(nb_trees),
-            evaluator,
             precision,
             dx: None,
             dy: None,
@@ -130,9 +126,6 @@ impl<E: Evaluator> PavingSolver<E> {
             pattern_height,
         );
         
-        println!("Optimal layout for {} trees: {} cols x {} rows (two-tree configs)", 
-                 self.nb_trees, best_cols, best_rows);
-        
         // Build the configuration with the optimal layout
         self.pool.config_buffer.clear();
         self.pool.line_buffer.clear();
@@ -145,14 +138,6 @@ impl<E: Evaluator> PavingSolver<E> {
             self.precision,
         );
         
-        // Check score after line creation
-        let mut line_config = Configuration::new(self.pool.line_buffer.clone());
-        let line_score = self.evaluator.evaluate(&mut line_config);
-        
-        if line_score.is_infinite() {
-            println!("[ERROR] Line configuration failed (inf score) after get_rows for {} trees!", self.nb_trees);
-        }
-        
         // Stack best_rows lines to form the rectangle
         Self::get_rectangle(
             best_rows,
@@ -161,17 +146,6 @@ impl<E: Evaluator> PavingSolver<E> {
             &mut self.pool.config_buffer,
             self.precision,
         );
-        
-        let score = self
-            .evaluator
-            .evaluate(&mut self.pool.config_buffer);
-        
-        if score.is_infinite() {
-            println!("[ERROR] Rectangle configuration failed (inf score) after get_rectangle for {} trees!", self.nb_trees);
-        }
-        
-        println!("Generated config for {} trees: score = {}", self.nb_trees, score);
-        
     }
     
     /// Find the best grid layout (cols x rows) to make the most square-like shape
