@@ -6,21 +6,9 @@ pub struct AreaEvaluator;
 
 impl Evaluator for AreaEvaluator {
     fn evaluate(&self, config: &mut Configuration) -> f64 {
-        match config.is_valid {
-            Some(true) => {
-                let (width, height) = config.bounding_box_dimensions();
-                width * height
-            }
-            Some(false) => f64::INFINITY,
-
-            // On ne check que si nécessaire
-            None => match config.check() {
-                true => {
-                    let (width, height) = config.bounding_box_dimensions();
-                    width * height
-                }
-                false => f64::INFINITY,
-            },
-        }
+        let (width, height) = config.bounding_box_dimensions();
+        let area = width * height;
+        println!("AreaEvaluator: width = {}, height = {}, area = {}\n", width, height, area);
+        area
     }
 }

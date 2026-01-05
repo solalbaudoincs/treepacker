@@ -26,7 +26,7 @@ impl Neighborhood for AffineSqueeze {
         let mut iterations = 0;
         self.old_config_buffer.clone_from(config);
 
-        while config.check() && iterations < self.max_iterations {
+        while !config.has_any_collision() && iterations < self.max_iterations {
             let (min_x, min_y, max_x, max_y) = config.bounding_box();
             let center_x = (min_x + max_x) / 2.0;
             let center_y = (min_y + max_y) / 2.0;
@@ -40,13 +40,13 @@ impl Neighborhood for AffineSqueeze {
 
             iterations += 1;
 
-            // If valid, save this state as the new best safe state
-            if config.check() {
+            // If valid (no collision), save this state as the new best safe state
+            if !config.has_any_collision() {
                 self.old_config_buffer.clone_from(config);
             }
         }
 
-        if !config.check() {
+        if config.has_any_collision() {
             // revert last step
             config.clone_from(&self.old_config_buffer);
         }

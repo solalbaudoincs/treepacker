@@ -35,18 +35,12 @@ impl Neighborhood for RotateSingleTree {
 
             config.update_tree(idx, tree.center_x, tree.center_y, new_angle);
 
-            let is_valid = config.check_from(idx);
-
-            config.is_valid = Some(is_valid);
-
-            if is_valid {
+            if !config.has_any_collision() {
                 // Accept the new composition
                 break;
             } else {
                 // Revert
                 config.update_tree(idx, tree.center_x, tree.center_y, tree.angle);
-
-                config.is_valid = Some(true);
             }
         }
     }

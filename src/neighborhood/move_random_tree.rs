@@ -24,6 +24,7 @@ impl MoveRandomTree {
 
 impl Neighborhood for MoveRandomTree {
     fn get_neighbor(&mut self, config: &mut Configuration, rng: &mut StdRng) {
+
         let tree_count = config.forest.len();
         if tree_count == 0 {
             return;
@@ -51,9 +52,7 @@ impl Neighborhood for MoveRandomTree {
 
             config.update_tree(tree_idx, new_x, new_y, new_angle);
 
-            let is_valid = config.check_from(tree_idx);
-
-            config.is_valid = Some(is_valid);
+            let is_valid = config.has_collision_with(tree_idx);
 
             if is_valid {
                 // Accept the new composition
@@ -61,7 +60,6 @@ impl Neighborhood for MoveRandomTree {
             } else {
                 // Revert
                 config.update_tree(tree_idx, old_x, old_y, old_angle);
-                config.is_valid = Some(true);
             }
         }
     }

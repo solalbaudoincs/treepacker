@@ -1,7 +1,8 @@
 use super::christmas_tree::{ChristmasTree, TreeWrapper};
 use super::collision::CollisionIterator;
-use geo::Intersects;
+use super::geometry::polygons_intersect;
 use rstar::{RTree, RTreeObject};
+use std::fmt;
 
 // --- CONFIGURATION PRINCIPALE ---
 
@@ -9,8 +10,16 @@ use rstar::{RTree, RTreeObject};
 pub struct Configuration {
     pub forest: Vec<ChristmasTree>,
     pub wrappers: Vec<TreeWrapper>,
-    pub(crate) rtree: RTree<TreeWrapper>,
-    pub is_valid: Option<bool>,
+    pub rtree: RTree<TreeWrapper>,
+}
+
+impl fmt::Display for Configuration {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (index, tree) in self.forest.iter().enumerate() {
+            write!(f, "Tree at index {}: {} \n", index, tree)?;
+        }
+        Ok(())
+    }
 }
 
 impl Configuration {
@@ -22,7 +31,6 @@ impl Configuration {
             forest,
             wrappers,
             rtree,
-            is_valid: Some(false),
         }
     }
 
@@ -30,7 +38,6 @@ impl Configuration {
         self.forest.clear();
         self.wrappers.clear();
         self.rtree = RTree::new();
-        self.is_valid = Some(false);
     }
 
     pub fn new(forest: Vec<ChristmasTree>) -> Self {
@@ -41,12 +48,10 @@ impl Configuration {
             .collect();
 
         let rtree = RTree::bulk_load(wrappers.clone());
-
         Self {
             forest,
             wrappers,
             rtree,
-            is_valid: None,
         }
     }
 
@@ -67,10 +72,10 @@ impl Configuration {
         let new_wrapper = TreeWrapper::new(index, new_poly);
         self.wrappers[index] = new_wrapper.clone();
         self.rtree.insert(new_wrapper);
-        self.is_valid = None;
     }
 
     /// Ajoute un nouvel arbre à la configuration et met à jour le R-Tree.
+    /// Cette opération est moins efficace que de tout reconstruire si on ajoute beaucoup d'arbres.
     pub fn add_tree(&mut self, tree: ChristmasTree) {
         let index = self.forest.len();
         self.forest.push(tree);
@@ -79,11 +84,12 @@ impl Configuration {
         let new_wrapper = TreeWrapper::new(index, new_poly);
         self.wrappers.push(new_wrapper.clone());
         self.rtree.insert(new_wrapper);
-        self.is_valid = None;
     }
 
-    /// Reconstruit le R-Tree à partir de la forêt actuelle.
-    /// Utile après des modifications en lot (comme Squeeze).
+    /// Reconstructs the R-Tree from the current forest.
+    /// Useful after batch modifications (like Squeeze).
+    /// It is better than inserting one by one because it is more efficient.
+    /// 
     pub fn rebuild_rtree(&mut self) {
         self.wrappers = self
             .forest
@@ -92,7 +98,6 @@ impl Configuration {
             .map(|(i, tree)| TreeWrapper::new(i, tree.get_polygon()))
             .collect();
         self.rtree = RTree::bulk_load(self.wrappers.clone());
-        self.is_valid = None;
     }
 
     /// Returns the bounding box of the configuration.
@@ -125,61 +130,26 @@ impl Configuration {
         (max_x - min_x, max_y - min_y)
     }
 
-    /// Checks if the configuration is valid from a specific tree.
-    /// If the configuration is already checked, returns the cached result.
-    /// Otherwise, checks the configuration, however because we only check for one tree,
-    /// we don't cache the result as we cannot be sure that the configuration is valid.
-    ///
-    /// Args:
-    ///     idx: The index of the tree to check.
-    ///
-    /// Returns:
-    ///     bool: True if the configuration is valid from the tree, False otherwise.
-    pub fn check_from(&self, idx: usize) -> bool {
-        match self.is_valid {
-            Some(true) => return true,
-            Some(false) => return false,
-            None => {}
-        }
-        !self.collisions().has_collision_with(idx)
+    pub fn has_collision_with(&self, idx: usize) -> bool {
+        self.get_collision_iterator().has_collision_with(idx)
     }
 
-    /// Checks if the configuration is valid.
-    /// If the configuration is already checked, returns the cached result.
-    /// Otherwise, checks the configuration and caches the result.
-    ///
-    /// Args:
-    ///     None
+    /// Checks if the configuration has any collision.
     ///
     /// Returns:
-    ///     bool: True if the configuration is valid, False otherwise.
-    pub fn check(&mut self) -> bool {
-        match self.is_valid {
-            Some(true) => return true,
-            Some(false) => return false,
-            None => {}
-        }
-        let is_valid = self.collisions().next().is_none();
-        self.is_valid = Some(is_valid);
-        is_valid
+    ///     bool: True if there is a collision, False otherwise.
+    pub fn has_any_collision(&self) -> bool {
+        self.get_collision_iterator().has_any_collision()
     }
 
-    // Crée un nouvel itérateur basé sur l'état actuel de la configuration
-    pub fn collisions(&self) -> CollisionIterator<'_> {
-        CollisionIterator::new(self, 0)
+    pub fn get_collision_iterator(& self) -> CollisionIterator<'_> {
+        CollisionIterator::new(&self)
     }
 
-    /// Checks if a list of trees has any collision with the current configuration.
-    /// Does NOT add the trees to the configuration.
-    ///
-    /// Args:
-    ///     trees: The list of trees to check.
-    ///
-    /// Returns:
-    ///     bool: True if the configuration is valid with the trees, False otherwise.
-    pub fn check_collision_with_trees(&self, trees: &[ChristmasTree]) -> bool {
-        for tree in trees {
+    pub fn has_collision_with_trees(&self, trees: &[ChristmasTree]) -> bool {
+        for tree in trees.iter() {
             let wrapper = TreeWrapper::new(0, tree.get_polygon()); // index 0 is check-only
+
 
             // Check against RTree
             // We can use locate_in_envelope_intersecting or similar
@@ -190,7 +160,8 @@ impl Configuration {
 
             for candidate in candidates {
                 // Exact check
-                if wrapper.polygon.intersects(&candidate.polygon) {
+                if polygons_intersect(&wrapper.polygon, &candidate.polygon) {
+
                     return true;
                 }
             }

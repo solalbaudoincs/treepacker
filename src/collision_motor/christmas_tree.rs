@@ -1,3 +1,4 @@
+use std::fmt;
 use geo::{BoundingRect, LineString, Polygon, Rotate, Translate, coord};
 use rstar::{AABB, RTreeObject};
 
@@ -22,6 +23,16 @@ impl ChristmasTree {
             center_y,
             angle,
         }
+    }
+}
+
+impl fmt::Display for ChristmasTree {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "ChristmasTree(x: {:.3}, y: {:.3}, angle: {:.3})",
+            self.center_x, self.center_y, self.angle
+        )
     }
 }
 
@@ -88,8 +99,8 @@ impl TreeWrapper {
             .bounding_rect()
             .expect("Polygon should have a bounding rect");
         let envelope = AABB::from_corners(
-            [rect.min().x - 1e-9, rect.min().y - 1e-9],
-            [rect.max().x + 1e-9, rect.max().y + 1e-9],
+            [rect.min().x - f64::EPSILON, rect.min().y - f64::EPSILON],
+            [rect.max().x + f64::EPSILON, rect.max().y + f64::EPSILON],
         );
         Self {
             index,

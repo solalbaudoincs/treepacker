@@ -17,6 +17,7 @@ impl SwapTrees {
 
 impl Neighborhood for SwapTrees {
     fn get_neighbor(&mut self, config: &mut Configuration, rng: &mut StdRng) {
+
         let n = config.forest.len();
         if n < 2 {
             return;
@@ -41,19 +42,15 @@ impl Neighborhood for SwapTrees {
                 config.update_tree(j, t1.center_x, t1.center_y, t2.angle);
             }
 
-            let is_valid = config.check_from(i) && config.check_from(j);
+            let is_invalid = config.has_collision_with(i) || config.has_collision_with(j);
 
-            config.is_valid = Some(is_valid);
-
-            if is_valid {
+            if !is_invalid {
                 // Accept the new composition
                 break;
             } else {
                 // Revert
                 config.update_tree(i, t1.center_x, t1.center_y, t1.angle);
                 config.update_tree(j, t2.center_x, t2.center_y, t2.angle);
-
-                config.is_valid = Some(true);
             }
         }
     }

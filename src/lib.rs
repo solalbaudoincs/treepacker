@@ -12,5 +12,7 @@ pub mod prelude;
 pub mod solver;
 pub mod submission_io;
 pub mod objectives;
+pub mod utils;
+pub mod optimizers;
 #[cfg(test)]
 pub mod tests;
