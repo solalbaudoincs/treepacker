@@ -4,6 +4,7 @@ use treepacker::submission_io::submission::Submission;
 
 fn main() {
     let precision = 6;
+    let pattern_dimensions_precision = 10;
 
     //Best Angle: 291.50, Best DY: 0.0629, Score: 17.229657
 
@@ -32,7 +33,9 @@ fn main() {
             println!("Processing {} trees...", nb_trees);
         }
         
-        let mut solver = Paving::new(two_trees_config.clone(), nb_trees, precision);
+        let mut solver = Paving::new(
+            two_trees_config.clone(), nb_trees, precision, Some(pattern_dimensions_precision)
+        );
         solver.pave_optimal_square();
         
         if nb_trees <= 10 || nb_trees % 10 == 0 {

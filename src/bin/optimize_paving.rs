@@ -7,6 +7,7 @@ use treepacker::submission_io::submission::Submission;
 
 fn main() {
     let precision = 5;
+    let pattern_dimensions_precision = 10;
     let max_iter = 1000;
     let alpha = 1.0;
     let gamma = 2.0;
@@ -26,7 +27,9 @@ fn main() {
     let line_dimensions = 25;
     println!("=== Running Simplex Optimization for {} trees ===", nb_trees_ref);
     
-    let objective = TwoTreeRectangleObjective::new(rectangle_dimensions, precision, eval.clone());
+    let objective = TwoTreeRectangleObjective::new(
+        rectangle_dimensions, precision, pattern_dimensions_precision, eval.clone()
+    );
     
     let (best_params, best_score) =
         optimizer.optimize(
@@ -54,7 +57,7 @@ fn main() {
             println!("Processing {} trees...", nb_trees);
         }
         
-        let mut solver = Paving::new(two_trees_config.clone(), nb_trees, precision);
+        let mut solver = Paving::new(two_trees_config.clone(), nb_trees, precision, Some(pattern_dimensions_precision));
         solver.pave_optimal_square();
 
         all_configs.push(solver.pool.config_buffer.clone());

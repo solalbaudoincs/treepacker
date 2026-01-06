@@ -125,6 +125,10 @@ impl Configuration {
         }
     }
 
+    /// Returns the dimensions of the bounding box of the configuration.
+    /// 
+    /// # Returns:
+    ///     (f64, f64): (width, height).
     pub fn bounding_box_dimensions(&self) -> (f64, f64) {
         let (min_x, min_y, max_x, max_y) = self.bounding_box();
         (max_x - min_x, max_y - min_y)

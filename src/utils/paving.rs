@@ -20,6 +20,7 @@ pub struct Paving {
     pub nb_trees: usize,
     pub pool: PavingPool,
     pub precision: usize,
+    pub pattern_dimensions_precision: Option<usize>,
 }
 
 impl Paving {
@@ -27,12 +28,14 @@ impl Paving {
         two_trees_config: Configuration,
         nb_trees: usize,
         precision: usize,
+        pattern_dimensions_precision: Option<usize>,
     ) -> Self {
         Self {
             two_trees_config,
             nb_trees,
             pool: PavingPool::new(nb_trees),
             precision,
+            pattern_dimensions_precision,
         }
     }
 
@@ -112,12 +115,7 @@ impl Paving {
     ///
     pub fn pave_optimal_square(&mut self) {
         // Calculate the dimensions of the two-trees pattern
-        self.pave_rectangle(10, 10);
-        
-        let (pattern_width, pattern_height) = self.pool.config_buffer.bounding_box_dimensions();
-
-        let two_tree_pattern_width = pattern_width/10.0;
-        let two_tree_pattern_height = pattern_height/10.0;
+        let (two_tree_pattern_width, two_tree_pattern_height) = self.estimate_pattern_dimensions();
 
         // We have nb_trees / 2 two-tree configurations to place
         let nb_two_tree_configs = self.nb_trees / 2;
@@ -131,9 +129,48 @@ impl Paving {
         
         // Build the configuration with the optimal layout
         self.pave_rectangle(best_cols, best_rows);
-
     }
 
+    /// This method paves a rectangle exactly fitting the dimensions given
+    /// with the maximum number of trees possible. Returns the number of trees placed,
+    /// in order to keep track if we have already placed all trees.
+    /// 
+    /// # Arguments
+    /// * `width` - The width of the rectangle
+    /// * `height` - The height of the rectangle
+    ///
+    /// # Returns
+    /// * `usize` - The number of trees placed in the rectangle
+    pub fn pave_exact_rectangle(&mut self, width: f64, height: f64) -> usize {
+        self.pool.config_buffer.clear();
+        self.pool.line_buffer.clear();
+        // Calculate how many two-tree configurations fit in the given dimensions
+
+        let (approximated_two_tree_pattern_width, approximated_two_tree_pattern_height) =
+            self.estimate_pattern_dimensions();
+
+        let nb_cols = (width / approximated_two_tree_pattern_width).floor() as usize; // number of two-tree configs along width, we under
+        let nb_rows = (height / approximated_two_tree_pattern_height).floor() as usize;
+
+        Self::get_rectangle(
+            nb_cols,
+            nb_rows,
+            &self.two_trees_config,
+            &mut self.pool.line_buffer,
+            &mut self.pool.config_buffer,
+            self.precision,
+        );
+
+        self.pool.config_buffer.forest.len()
+    }
+
+    /// This method paves a rectangle with given number of columns and rows
+    /// using the two-trees configuration
+    /// 
+    /// # Arguments
+    /// * `nb_cols`
+    /// * `nb_rows`
+    ///
     pub fn pave_rectangle(&mut self, nb_cols: usize, nb_rows: usize) {
         self.pool.config_buffer.clear();
         self.pool.line_buffer.clear();
@@ -146,6 +183,27 @@ impl Paving {
             &mut self.pool.config_buffer,
             self.precision,
         );
+    }
+
+    /// Estimates the dimensions of the pattern formed by the two-trees configuration
+    /// when stacked 
+    /// 
+    /// # Returns
+    ///* `(pattern_width, pattern_height)` - The estimated width and height of the pattern
+    fn estimate_pattern_dimensions(&mut self) -> (f64, f64) {
+
+        let pattern_precision = match self.pattern_dimensions_precision {
+            Some(p) => p,
+            None => panic!("Pattern dimensions precision must be specified to estimate pattern dimensions, try setting it when creating the Paving instance."),
+        };
+
+        self.pave_rectangle(pattern_precision, pattern_precision);
+        
+        let (pattern_width, pattern_height) = self.pool.config_buffer.bounding_box_dimensions();
+
+        let two_tree_pattern_width = pattern_width / pattern_precision as f64;
+        let two_tree_pattern_height = pattern_height / pattern_precision as f64;
+        (two_tree_pattern_width, two_tree_pattern_height)
     }
     
     /// Find the best grid layout (cols x rows) to make the most square-like shape
