@@ -8,10 +8,13 @@ fn main() {
     //Best Angle: 291.50, Best DY: 0.0629, Score: 17.229657
 
     // Create the two trees configuration with given parameters
-    let tree0 = ChristmasTree::new(1.536129, 1.806711, 68.22);
-    let tree1 = ChristmasTree::new(0.611968, 1.870685, 248.21);
+    // let tree0 = ChristmasTree::new(1.536129, 1.806711, 68.22);
+    // let tree1 = ChristmasTree::new(0.611968, 1.870685, 248.21);
 
-    let dy = tree0.center_y - tree1.center_y;
+    // let dy = tree0.center_y - tree1.center_y;
+
+    let tree1 = ChristmasTree::new(0.0, 0.0, 291.50);
+    let dy = 0.0629;
 
     let two_trees_config = Paving::create_initial_two_trees_config(tree1, dy, precision);
 
@@ -34,7 +37,6 @@ fn main() {
         
         if nb_trees <= 10 || nb_trees % 10 == 0 {
             println!("Paved configuration for {} trees.", nb_trees);
-            println!("Has collision: {}", solver.pool.config_buffer.has_any_collision());
             println!("Number of trees in config: {}", solver.pool.config_buffer.forest.len());
         }
 

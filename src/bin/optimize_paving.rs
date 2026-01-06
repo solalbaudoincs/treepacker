@@ -22,7 +22,7 @@ fn main() {
 
     // 1. Run optimization once for a reference tree count
     let nb_trees_ref = 100;
-    let rectangle_dimensions = (5, 5);
+    let rectangle_dimensions = (3, 3);
     let line_dimensions = 25;
     println!("=== Running Simplex Optimization for {} trees ===", nb_trees_ref);
     
@@ -37,7 +37,7 @@ fn main() {
     let best_dy = best_params.1;
 
     println!("Optimization finished!");
-    println!("Best Angle: {:.2}, Best DY: {:.4}, Score: {:.6}", best_angle, best_dy, best_score);
+    println!("Best Angle: {:.5}, Best DY: {:.5}, Score: {:.3}", best_angle, best_dy, best_score);
 
     // 2. Create the optimal two-trees configuration with these parameters
     let tree1 = ChristmasTree::new(0.0, 0.0, best_angle);

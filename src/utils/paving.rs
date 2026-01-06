@@ -166,7 +166,7 @@ impl Paving {
         
         // Try all divisors of nb_configs
         for cols in 1..=nb_configs {
-            let rows = nb_configs / cols;
+            let rows = nb_configs / cols + 1 * (nb_configs % cols != 0) as usize; // +1 to account for remainder
             let total_width = cols as f64 * config_width;
             let total_height = rows as f64 * config_height;
             
