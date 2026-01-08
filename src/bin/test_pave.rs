@@ -13,7 +13,7 @@ fn main() {
     println!("Bounding box: {:?}", two_trees_config.bounding_box());
 
     // Test with 8 trees (2x2 grid)
-    let mut solver = Paving::new(two_trees_config.clone(), 100, precision, None);
+    let mut solver = Paving::new(two_trees_config.clone(), 100, precision);
     solver.pave_rectangle(10, 10);
 
     println!("\n=== 2x2 Grid (8 trees) ===");

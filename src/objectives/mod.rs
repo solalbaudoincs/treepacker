@@ -1,6 +1,12 @@
 mod two_trees;
-pub use two_trees::{TwoTreeLineObjective, TwoTreeRectangleObjective};
+pub use two_trees::{TwoTreeLineObjective, TwoTreeRectangleObjective, TwoTreeLayoutObjective};
 
-pub trait Objective {
-    fn evaluate(&self, tree_angle: f64, dy: f64) -> f64;
+mod optimal_segmentation;
+pub use optimal_segmentation::{TwoTreePavingOptimalSplit, OneTreePavingOptimalSplit};
+
+mod single_tree;
+pub use single_tree::{SingleTreeLineObjective, SingleTreeRectangleObjective, };
+
+pub trait Objective<P> {
+    fn evaluate(&mut self, params: P) -> f64;
 }

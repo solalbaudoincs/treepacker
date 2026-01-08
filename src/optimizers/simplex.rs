@@ -1,7 +1,7 @@
 use argmin::core::{CostFunction, Error, Executor};
 use argmin::solver::neldermead::NelderMead;
 
-use crate::optimizers::Optimizer;
+use crate::optimizers::{Optimizer, ObjectiveFn, Param};
 
 pub struct SimplexOptimizer {
     pub max_iterations: u64,
@@ -33,9 +33,6 @@ impl SimplexOptimizer {
             sd_tol,
         }
     }
-}
-
-impl Optimizer for SimplexOptimizer {
 
     /// Optimizes the provided objective over the given search space ranges.
     ///
@@ -48,14 +45,13 @@ impl Optimizer for SimplexOptimizer {
     /// # Returns
     ///
     /// A tuple containing `(best_params, best_cost)`.
-    fn optimize<F>(
+    fn optimize<P, F>(
         &self,
-        tree_angle_ranges: (f64, f64),
-        dy_ranges: (f64, f64),
+        ranges: &(P, P),
         objective_fn: F,
-    ) -> ((f64, f64), f64)
+    ) -> (P, f64)
     where
-        F: Fn(f64, f64) -> f64,
+        F: ObjectiveFn<P>,
     {
         // Wrap the objective function in an ArgminOp implementation
         let problem = SimplexProblem::new(objective_fn);
@@ -96,33 +92,49 @@ impl Optimizer for SimplexOptimizer {
     }
 }
 
+impl Optimizer for SimplexOptimizer<> {
+    fn optimize<'a, F>(
+        &self,
+        ranges: &[(f64, f64)],
+        objective_fn: F,
+    ) -> ((f64, f64), f64)
+    where
+        F: ObjectiveFn<P>,
+    {
+        self.optimize(
+            ranges,
+            objective_fn,
+        )
+    }
+}
+
 /// Wrapper struct to make the objective function compatible with argmin
-struct SimplexProblem<F>
+struct SimplexProblem<P, F>
 where
-    F: Fn(f64, f64) -> f64,
+    F: ObjectiveFn<P>,
 {
     objective_fn: F,
 }
 
-impl<F> SimplexProblem<F>
+impl<P, F> SimplexProblem<P, F>
 where
-    F: Fn(f64, f64) -> f64,
+    F: ObjectiveFn<P>,
 {
     fn new(objective_fn: F) -> Self {
         Self { objective_fn }
     }
 }
 
-impl<F> CostFunction for SimplexProblem<F>
+impl<P: Copy, F> CostFunction for SimplexProblem<P, F>
 where
-    F: Fn(f64, f64) -> f64,
+    F: ObjectiveFn<P>,
 {
-    type Param = Vec<f64>;
+    type Param = P;
     type Output = f64;
 
     fn cost(&self, params: &Self::Param) -> Result<Self::Output, Error> {
         // Convert Vec<f64> to ndarray format expected by objective_fn
-        let result = (self.objective_fn)(params[0], params[1]);
+        let result = (self.objective_fn)(*params);
         
         // Extract the scalar result
         Ok(result)

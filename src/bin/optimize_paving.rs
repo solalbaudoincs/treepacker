@@ -2,7 +2,7 @@ use treepacker::collision_motor::christmas_tree::ChristmasTree;
 use treepacker::eval::{AreaEvaluator};
 use treepacker::optimizers::{SimplexOptimizer, BayesianOptimizer, Optimizer};
 use treepacker::utils::Paving;
-use treepacker::objectives::{TwoTreeRectangleObjective, TwoTreeLineObjective, Objective};
+use treepacker::objectives::{TwoTreeRectangleObjective, TwoTreeLineObjective, TwoTreeObjective};
 use treepacker::submission_io::submission::Submission;
 
 fn main() {
@@ -57,7 +57,7 @@ fn main() {
             println!("Processing {} trees...", nb_trees);
         }
         
-        let mut solver = Paving::new(two_trees_config.clone(), nb_trees, precision, Some(pattern_dimensions_precision));
+        let mut solver = Paving::new(two_trees_config.clone(), nb_trees, precision);
         solver.pave_optimal_square();
 
         all_configs.push(solver.pool.config_buffer.clone());

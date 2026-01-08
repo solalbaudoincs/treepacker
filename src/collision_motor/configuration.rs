@@ -55,6 +55,30 @@ impl Configuration {
         }
     }
 
+    pub fn bonding_box_touching_trees(&self, on_x: bool, on_right: bool) -> impl Iterator<Item=usize> {
+
+        let (min_x, min_y, max_x, max_y) = self.bounding_box();
+
+        self.rtree.iter()
+            .filter(move |tree_wrapper| {
+                let envelope = tree_wrapper.envelope();
+                if on_x {
+                    if on_right {
+                        envelope.upper()[0] >= max_x
+                    } else {
+                        envelope.lower()[0] <= min_x
+                    }
+                } else {
+                    if on_right {
+                        envelope.upper()[1] >= max_y
+                    } else {
+                        envelope.lower()[1] <= min_y
+                    }
+                }
+            })
+            .map(|tree_wrapper| tree_wrapper.index)
+    }
+
     /// Modifie un arbre et met à jour le R-Tree incrémentalement.
     /// C'est beaucoup plus rapide que de tout reconstruire.
     pub fn update_tree(&mut self, index: usize, new_x: f64, new_y: f64, new_angle: f64) {

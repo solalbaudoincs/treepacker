@@ -9,3 +9,6 @@ pub trait Solver<E: Evaluator, N: Neighborhood, I: Initializer> {
 
 mod sa_solver;
 pub use sa_solver::SimulatedAnnealingSolver;
+
+mod backtrack;
+pub use backtrack::BacktrackingSolver;

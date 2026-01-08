@@ -11,7 +11,7 @@ pub use area_eval::AreaEvaluator;
 use crate::prelude::Configuration;
 
 pub trait Evaluator: Copy + Clone {
-    fn evaluate(&self, config: &mut Configuration) -> f64;
+    fn evaluate(&self, config: &Configuration) -> f64;
 }
 
 #[derive(Copy, Clone)]
@@ -23,7 +23,7 @@ pub enum EvaluatorRegistry {
 }
 
 impl Evaluator for EvaluatorRegistry {
-    fn evaluate(&self, config: &mut Configuration) -> f64 {
+    fn evaluate(&self, config: &Configuration) -> f64 {
         match self {
             EvaluatorRegistry::ColumnEvaluator(evaluator) => evaluator.evaluate(config),
             EvaluatorRegistry::LineEvaluator(evaluator) => evaluator.evaluate(config),

@@ -34,7 +34,7 @@ fn main() {
         }
         
         let mut solver = Paving::new(
-            two_trees_config.clone(), nb_trees, precision, Some(pattern_dimensions_precision)
+            two_trees_config.clone(), nb_trees, precision
         );
         solver.pave_optimal_square();
         

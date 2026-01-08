@@ -5,7 +5,7 @@ use crate::prelude::Configuration;
 pub struct LineEvaluator;
 
 impl Evaluator for LineEvaluator {
-    fn evaluate(&self, config: &mut Configuration) -> f64 {
+    fn evaluate(&self, config: &Configuration) -> f64 {
         let (width, _) = config.bounding_box_dimensions();
         width
     }

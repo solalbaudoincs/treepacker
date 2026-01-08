@@ -82,6 +82,16 @@ impl ChristmasTree {
         let rotated = poly.rotate_around_point(self.angle, coord! { x: 0.0, y: 0.0 }.into());
         rotated.translate(self.center_x, self.center_y)
     }
+
+    
+    pub fn get_points(&self) -> Vec<(f64, f64)> {
+        let polygon = self.get_polygon();
+        polygon
+            .exterior()
+            .points()
+            .map(|p| (p.x(), p.y()))
+            .collect()
+    }
 }
 
 // --- WRAPPER POUR RSTAR ---

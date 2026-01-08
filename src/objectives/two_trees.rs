@@ -19,40 +19,43 @@ impl TwoTreeLineObjective {
             evaluator,
         }
     }
-}
 
-impl Objective for TwoTreeLineObjective {
-
-    fn evaluate(&self, tree_angle: f64, dy: f64) -> f64 {
+    
+    fn _evaluate(&self, tree_angle: f64, dy: f64) -> f64 {
         // 1. Create the two trees configuration
         
         let tree1 = ChristmasTree::new(0.0, 0.0, tree_angle);
         
         let config = Paving::
-            create_initial_two_trees_config(tree1, dy, self.precision);
+            create_initial_pattern_config(tree1, dy, self.precision);
 
         // 3. Create Paving and solve
-        let mut solver = Paving::
-            new(config, self.nb_trees, self.precision, None);
+        let mut paving = Paving::
+            new(self.nb_trees, self.precision);
         
-        solver.pave_line();
+        paving.pave_line(&config);
 
-        let best_line = solver.pool.line_buffer;
-        let mut best_config = Configuration::new(best_line.clone());
+        let line = paving.pool.tree_buffer;
+        let mut config = Configuration::new(line.clone());
 
         // 4. Get the score
-        let score = self.evaluator.evaluate(&mut best_config);
-
+        let score = self.evaluator.evaluate(&mut config);
         println!("score : {}", score);
 
         score
     }
 }
 
+impl Objective<(f64, f64)> for TwoTreeLineObjective {
+    fn evaluate(&mut self, params: (f64, f64)) -> f64 {
+        self._evaluate(params.0, params.1)
+    }
+}
+
 /// Objective for optimizing two-trees configuration for a given rectangle dimensions,
 /// the dimension is given as in number of trees along width and height.
 #[derive(Clone)]
-pub struct TwoTreeRectangleObjective {
+pub struct TwoTreeLayoutObjective {
     pub nb_trees: usize,
     pub rectangle_dimensions: (usize, usize),
     pub precision: usize,
@@ -60,7 +63,7 @@ pub struct TwoTreeRectangleObjective {
     pub evaluator: AreaEvaluator,
 }
 
-impl TwoTreeRectangleObjective {
+impl TwoTreeLayoutObjective {
     pub fn new(
         rectangle_dimensions: (usize, usize),
         precision: usize,
@@ -75,23 +78,23 @@ impl TwoTreeRectangleObjective {
             evaluator,
         }
     }
-}
 
-impl Objective for TwoTreeRectangleObjective {
-
-    fn evaluate(&self, tree_angle: f64, dy: f64) -> f64 {
+    
+    fn _evaluate(&self, tree_angle: f64, dy: f64) -> f64 {
         // 1. Create the two trees configuration
         
         let tree1 = ChristmasTree::new(0.0, 0.0, tree_angle);
         
         let config = Paving::
-            create_initial_two_trees_config(tree1,  dy, self.precision);
+            create_initial_pattern_config(tree1,  dy, self.precision);
 
         // 3. Create Paving and solve
         let mut paving = Paving::
-            new(config, self.nb_trees, self.precision, Some(self.pattern_dimensions_precision));
+            new(self.nb_trees, self.precision);
         
-        paving.pave_rectangle(self.rectangle_dimensions.0, self.rectangle_dimensions.1);
+        paving.pave_rectangle(
+            self.rectangle_dimensions.0, self.rectangle_dimensions.1, &config
+        );
         
         // 4. Get the score
         let mut rectangle_config = paving.pool.config_buffer;
@@ -102,13 +105,21 @@ impl Objective for TwoTreeRectangleObjective {
 
         score
     }
+
+}
+
+impl Objective<(f64, f64)> for TwoTreeLayoutObjective {
+
+    fn evaluate(&mut self, params: (f64, f64)) -> f64 {
+        self._evaluate(params.0, params.1)
+    }
 }
 
 /// Objective for optimizing two-trees configuration for a given rectangle dimensions, 
 /// the configuration must fit the most trees exactly in the given rectangle dimensions.
 /// The dimension is given as width and height in float.
 #[derive(Clone)]
-pub struct TwoTreeExactRectangleObjective {
+pub struct TwoTreeRectangleObjective {
     pub nb_trees: usize,
     pub rectangle_dimensions: (f64, f64),
     pub precision: usize,
@@ -117,7 +128,7 @@ pub struct TwoTreeExactRectangleObjective {
     pub evaluator: AreaEvaluator,
 }
 
-impl TwoTreeExactRectangleObjective {
+impl TwoTreeRectangleObjective {
     pub fn new(
         nb_trees: usize,
         rectangle_dimensions: (f64, f64),
@@ -135,23 +146,22 @@ impl TwoTreeExactRectangleObjective {
             evaluator,
         }
     }
-}
 
-impl Objective for TwoTreeExactRectangleObjective {
-
-    fn evaluate(&self, tree_angle: f64, dy: f64) -> f64 {
+    fn _evaluate(&self, tree_angle: f64, dy: f64) -> f64 {
         // 1. Create the two trees configuration
         
         let tree1 = ChristmasTree::new(0.0, 0.0, tree_angle);
         
         let config = Paving::
-            create_initial_two_trees_config(tree1,  dy, self.precision);
+            create_initial_pattern_config(tree1,  dy, self.precision);
 
         // 3. Create Paving and solve
         let mut paving = Paving::
-            new(config, self.nb_trees, self.precision, Some(self.pattern_dimensions_precision));
+            new(self.nb_trees, self.precision);
         
-        let placed_trees = paving.pave_exact_rectangle(self.rectangle_dimensions.0, self.rectangle_dimensions.1);
+        let placed_trees = paving.pave_exact_rectangle(
+            self.rectangle_dimensions.0, self.rectangle_dimensions.1, &config,
+        );
         
         // 4. Get the score
         let mut rectangle_config = paving.pool.config_buffer;
@@ -166,5 +176,12 @@ impl Objective for TwoTreeExactRectangleObjective {
             println!("score : {}", score);
             score
         }
+    }
+
+}
+
+impl Objective<(f64, f64)> for TwoTreeRectangleObjective {
+    fn evaluate(&mut self, params: (f64, f64)) -> f64 {
+        self._evaluate(params.0, params.1)
     }
 }

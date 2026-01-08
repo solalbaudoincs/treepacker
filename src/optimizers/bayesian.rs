@@ -1,19 +1,19 @@
 use egobox_ego::EgorBuilder;
 use ndarray::{array, Array2, ArrayView2};
 
-use crate::optimizers::Optimizer;
+use crate::optimizers::{Optimizer, ObjectiveFn};
 
 /// Generic wrapper for objective functions to work with BayesianOptimizer
-pub struct BayesianObjective<F>
+pub struct BayesianObjective<P, F>
 where
-    F: Fn(f64, f64) -> f64,
+    F: ObjectiveFn<P>,
 {
     objective_fn: F,
 }
 
-impl<F> BayesianObjective<F>
+impl<P, F> BayesianObjective<P, F>
 where
-    F: Fn(f64, f64) -> f64,
+    F: ObjectiveFn<P>,
 {
     pub fn new(objective_fn: F) -> Self {
         Self { objective_fn }
@@ -23,8 +23,6 @@ where
         let mut results = Array2::zeros((x.nrows(), 1));
 
         for (i, row) in x.outer_iter().enumerate() {
-            let tree_angle = row[0];
-            let dy = row[1];
             
             let score = self.evaluate(tree_angle, dy);
             results[[i, 0]] = score;
@@ -33,14 +31,14 @@ where
         results
     }
 
-    fn evaluate(&self, tree_angle: f64, dy: f64) -> f64 {
-        (self.objective_fn)(tree_angle, dy)
+    fn evaluate(&self, params: P) -> f64 {
+        (self.objective_fn)(params)
     }
 }
 
-impl<F> Clone for BayesianObjective<F>
+impl<P, F> Clone for BayesianObjective<P, F>
 where
-    F: Fn(f64, f64) -> f64 + Clone,
+    F: ObjectiveFn<P> + Clone,
 {
     fn clone(&self) -> Self {
         Self {
@@ -61,9 +59,6 @@ impl BayesianOptimizer {
             seed,
         }
     }
-}
-
-impl Optimizer for BayesianOptimizer {
 
     /// Optimizes the provided objective over the given search space ranges.
     ///
@@ -77,14 +72,13 @@ impl Optimizer for BayesianOptimizer {
     /// # Returns
     ///
     /// A tuple containing `(best_params, best_cost)`.
-    fn optimize<F>(
+    fn optimize<P, F>(
         &self,
-        tree_angle_ranges: (f64, f64),
-        dy_ranges: (f64, f64),
+        ranges : &(P, P),
         objective_fn: F,
-    ) -> ((f64, f64), f64)
+    ) -> (P, f64)
     where
-        F: Fn(f64,  f64) -> f64,
+        F: ObjectiveFn<P>,
     {
         // Construire les bounds: chaque ligne est [min, max] pour un paramètre
         let xlimits = array![
@@ -111,5 +105,21 @@ impl Optimizer for BayesianOptimizer {
         println!("Best value: {:?}", result.y_opt);
 
         ((result.x_opt[0], result.x_opt[1]), result.y_opt[0])
+    }
+}
+
+impl Optimizer for BayesianOptimizer {
+    fn optimize<P, F>(
+        &self,
+        ranges: &(P, P),
+        objective_fn: F,
+    ) -> (P, f64)
+    where
+        F: ObjectiveFn<P>,
+    {
+        self.optimize(
+            ranges,
+            objective_fn,
+        )
     }
 }

@@ -5,7 +5,7 @@ use crate::prelude::Configuration;
 pub struct ColumnEvaluator;
 
 impl Evaluator for ColumnEvaluator {
-    fn evaluate(&self, config: &mut Configuration) -> f64 {
+    fn evaluate(&self, config: &Configuration) -> f64 {
         let (_, height) = config.bounding_box_dimensions();
         height
     }
