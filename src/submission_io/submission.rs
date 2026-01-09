@@ -22,8 +22,8 @@ impl Submission {
     pub fn configs(&mut self) -> &mut Vec<Configuration> {
         &mut self.0
     }
-    pub fn score<E: Evaluator>(&mut self, eval: E) -> f64 {
-        self.0.iter_mut().map(|config| eval.evaluate(config)).sum()
+    pub fn score<E: Evaluator>(&mut self) -> f64 {
+        self.0.iter_mut().map(|config| E::evaluate(config)).sum()
     }
     pub fn save_csv(&mut self, path: &str) -> Result<(), Box<dyn Error>> {
         let mut wtr = csv::Writer::from_path(path)?;

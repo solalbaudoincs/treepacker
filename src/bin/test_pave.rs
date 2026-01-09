@@ -4,7 +4,7 @@ use treepacker::utils::Paving;
 fn main() {
     let precision = 6;
     let tree0 = ChristmasTree::new(0.0, 0.0, 0.0);
-    let two_trees_config = Paving::create_initial_two_trees_config(tree0, 0.0, precision);
+    let two_trees_config = Paving::create_initial_pattern_config(tree0, 0.0, precision);
 
     println!("=== Two trees config ===");
     println!("Tree 0: {}", two_trees_config.forest[0]);
@@ -13,8 +13,8 @@ fn main() {
     println!("Bounding box: {:?}", two_trees_config.bounding_box());
 
     // Test with 8 trees (2x2 grid)
-    let mut solver = Paving::new(two_trees_config.clone(), 100, precision);
-    solver.pave_rectangle(10, 10);
+    let mut solver = Paving::new(100, precision);
+    solver.pave_rectangle(10, 10, &two_trees_config);
 
     println!("\n=== 2x2 Grid (8 trees) ===");
     println!("Number of trees: {}", solver.pool.config_buffer.forest.len());

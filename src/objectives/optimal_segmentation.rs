@@ -1,112 +1,197 @@
-use crate::eval::{Evaluator, ScoreEvaluator};
+use crate::eval::{Evaluator};
 use crate::prelude::Configuration;
 use crate::prelude::ChristmasTree;
-use crate::utils::Paving;
+use crate::utils::{Paving, PRECISION, Border};
 use crate::objectives::{Objective};
+use crate::objectives::ImprovementObjective;
 
-pub struct TwoTreePavingOptimalSplit<'a> {
-    pub config: &'a mut Configuration,
+#[derive(Clone)]
+pub struct TwoTreePavingOptimalSplit {
+    pub config_buffer: Configuration,
+    pub opposite_config_buffer: Configuration,
     pub nb_trees_to_add: usize,
-    pub precision: usize,
-    pub evaluator: ScoreEvaluator,
+    pub base_config: Configuration,
 }
 
-impl<'a> TwoTreePavingOptimalSplit<'a> {
+impl TwoTreePavingOptimalSplit {
     pub fn new(
-        config: &'a mut Configuration,
-        nb_trees_to_add: usize,
-        precision: usize,
-        evaluator: ScoreEvaluator,
     ) -> Self {
+        let config_buffer = Configuration::pre_allocate(0);
+        let opposite_config_buffer = Configuration::pre_allocate(0);
+        let base_config = Configuration::pre_allocate(0);
         Self {
-            config,
-            nb_trees_to_add,
-            precision,
-            evaluator,
+            config_buffer,
+            opposite_config_buffer,
+            nb_trees_to_add: 0,
+            base_config,
         }
     }
 
-    fn _evaluate(&mut self, tree_angle: f64, dy: f64) -> f64 {
-        // 1. Create the two trees configuration
-        
+    pub fn pre_allocate(nb_trees: usize) -> Self {
+        let config_buffer = Configuration::pre_allocate(nb_trees);
+        let opposite_config_buffer = Configuration::pre_allocate(nb_trees);
+        let base_config = Configuration::pre_allocate(nb_trees);
+        Self {
+            config_buffer,
+            opposite_config_buffer,
+            nb_trees_to_add: 0,
+            base_config,
+        }
+    }
+
+    fn _evaluate<E: Evaluator>(&mut self, tree_angle: f64, dy: f64) -> f64 {
+        // Use self.base_config as the reference to improve upon
+        // Note: In the previous code, 'config' variable was passed in and modified if it was better.
+        // Here, we just return the score. The caller handles applying the best result using the best params.
+
         let tree = ChristmasTree::new(0.0, 0.0, tree_angle);
         
-        let config = Paving::
-            create_initial_pattern_config(tree, dy, self.precision);
+        // pattern_config is the small block we are trying to tile
+        let pattern_config = Paving::
+            create_initial_pattern_config(tree, dy, PRECISION);
 
-        // 3. Create Paving and solve
         let mut paving = Paving::
-            new( self.nb_trees_to_add, self.precision);
+            new(self.nb_trees_to_add, PRECISION);
         
         let nb_patterns = self.nb_trees_to_add / 2;
+        let (pattern_width, pattern_height) = pattern_config.bounding_box_dimensions();
+        let is_wider = pattern_width >= pattern_height;
+        let border = if is_wider { Border::Bottom } else { Border::Left };
         
-        paving.pave_optimal_split(nb_patterns, &config, self.config);
+        // Pave into buffers. Note: pave_optimal_split uses 'pattern_config' as the source tile, 
+        // and appends to 'target_config' (which should be base_config + new trees? NO.)
+        
+        // Correction from previous read: pave_optimal_split takes (nb, pattern, TARGET, border).
+        // It seems it generates trees INTO target.
+        // So we need to start with base_config state in our buffers.
+        
+        self.config_buffer.clone_from(&self.base_config);
+        self.opposite_config_buffer.clone_from(&self.base_config);
 
-        // 4. Get the score
-        let score = self.evaluator.evaluate(self.config);
+        paving.pave_optimal_split(nb_patterns, &pattern_config, &mut self.config_buffer, border);
+        
+        // Note: The original code used `&config` (the potential full result?) in the second call. 
+        // Assuming it meant same pattern_config for now as logic suggests symmetry testing.
+        paving.pave_optimal_split(nb_patterns, &pattern_config, &mut self.opposite_config_buffer, border.opposite());
 
-        println!("score : {}", score);
+        let score1 = E::evaluate(&self.config_buffer);
+        let score2 = E::evaluate(&self.opposite_config_buffer);
 
-        score
+        // We return the best score found
+        if score1 < score2 {
+            println!("score : {}", score1);
+            score1
+        } else {
+            println!("score : {}", score2);
+            score2
+        }
     }
 }
 
-impl Objective<(f64, f64)> for TwoTreePavingOptimalSplit<'_> {
+impl Objective<Vec<f64>> for TwoTreePavingOptimalSplit {
     
-    fn evaluate(&mut self, params: (f64, f64)) -> f64 {
-        self._evaluate(params.0, params.1)
+    fn evaluate<E: Evaluator>(&mut self, params: Vec<f64>) -> f64 {
+        if params.len() != 2 {
+            panic!("TwoTreePavingOptimalSplit expects exactly 2 parameters (tree_angle, dy)");
+        }
+        self._evaluate::<E>(params[0], params[1])
     }
 }
 
 
-pub struct OneTreePavingOptimalSplit<'a> {
-    pub config: &'a mut Configuration,
-    pub nb_trees_to_add: usize,
-    pub precision: usize,
-    pub evaluator: ScoreEvaluator,
+impl ImprovementObjective for TwoTreePavingOptimalSplit {
+    fn set_base_configuration(&mut self, config: &Configuration) {
+        self.base_config.clone_from(config);
+    }
+    fn set_nb_trees_to_add(&mut self, nb: usize) {
+        self.nb_trees_to_add = nb;
+    }
 }
 
-impl<'a> OneTreePavingOptimalSplit<'a> {
+
+
+
+#[derive(Clone)]
+pub struct OneTreePavingOptimalSplit {
+    pub config_buffer: Configuration,
+    pub opposite_config_buffer: Configuration,
+    pub nb_trees_to_add: usize,
+    pub base_config: Configuration,
+}
+
+impl OneTreePavingOptimalSplit {
     pub fn new(
-        config: &'a mut Configuration,
-        nb_trees_to_add: usize,
-        precision: usize,
-        evaluator: ScoreEvaluator,
     ) -> Self {
+        let config_buffer = Configuration::pre_allocate(0);
+        let opposite_config_buffer = Configuration::pre_allocate(0);
+        let base_config = Configuration::pre_allocate(0);
         Self {
-            config,
-            nb_trees_to_add,
-            precision,
-            evaluator,
+            config_buffer,
+            opposite_config_buffer,
+            nb_trees_to_add: 0,
+            base_config,
         }
     }
 
-    fn _evaluate(&mut self, tree_angle: f64) -> f64 {
-        // 1. Create the two trees configuration
-        
-        let config = Configuration
+    pub fn pre_allocate(nb_trees: usize) -> Self {
+        let config_buffer = Configuration::pre_allocate(nb_trees);
+        let opposite_config_buffer = Configuration::pre_allocate(nb_trees);
+        let base_config = Configuration::pre_allocate(nb_trees);
+        Self {
+            config_buffer,
+            opposite_config_buffer,
+            nb_trees_to_add: 0,
+            base_config,
+        }
+    }
+
+    fn _evaluate<E: Evaluator>(&mut self, tree_angle: f64) -> f64 {
+        let pattern_config = Configuration
             ::new(vec![ChristmasTree::new(0.0, 0.0, tree_angle)]);
 
-        // 3. Create Paving and solve
         let mut paving = Paving::
-            new( self.nb_trees_to_add, self.precision);
+            new(self.nb_trees_to_add, PRECISION);
         
-        let nb_patterns = self.nb_trees_to_add;
+        let nb_patterns_to_add = self.nb_trees_to_add;
+        let (pattern_width, pattern_height) = self.base_config.bounding_box_dimensions(); // Use base_config dimensions
+        let is_wider = pattern_width >= pattern_height;
+        let border = if is_wider { Border::Left } else { Border::Bottom };
         
-        paving.pave_optimal_split(nb_patterns, &config, self.config);
+        // Prepare buffers with base state
+        self.config_buffer.clone_from(&self.base_config);
+        self.opposite_config_buffer.clone_from(&self.base_config);
 
-        // 4. Get the score
-        let score = self.evaluator.evaluate(self.config);
+        paving.pave_optimal_split(nb_patterns_to_add, &pattern_config, &mut self.config_buffer, border);
+        paving.pave_optimal_split(nb_patterns_to_add, &pattern_config, &mut self.opposite_config_buffer, border.opposite());
 
-        println!("score : {}", score);
+        let score1 = E::evaluate(&self.config_buffer);
+        let score2 = E::evaluate(&self.opposite_config_buffer);
 
-        score
+        if score1 < score2 {
+            println!("score : {}", score1);
+            score1
+        } else {
+             println!("score : {}", score2);
+            score2
+        }
     }
 }
 
-impl Objective<f64> for OneTreePavingOptimalSplit<'_> {
+impl Objective<Vec<f64>> for OneTreePavingOptimalSplit {
     
-    fn evaluate(&mut self, param: f64) -> f64 {
-        self._evaluate(param)
+    fn evaluate<E: Evaluator>(&mut self, params: Vec<f64>) -> f64 {
+        if params.len() != 1 {
+            panic!("OneTreePavingOptimalSplit expects exactly 1 parameter (tree_angle)");
+        }
+        self._evaluate::<E>(params[0])
+    }
+}
+
+impl ImprovementObjective for OneTreePavingOptimalSplit {
+    fn set_base_configuration(&mut self, config: &Configuration) {
+        self.base_config.clone_from(config);
+    }
+    fn set_nb_trees_to_add(&mut self, nb: usize) {
+        self.nb_trees_to_add = nb;
     }
 }

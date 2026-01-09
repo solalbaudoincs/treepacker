@@ -1,6 +1,7 @@
 use super::christmas_tree::{ChristmasTree, TreeWrapper};
 use super::collision::CollisionIterator;
 use super::geometry::polygons_intersect;
+use crate::utils::Border;
 use rstar::{RTree, RTreeObject};
 use std::fmt;
 
@@ -55,25 +56,18 @@ impl Configuration {
         }
     }
 
-    pub fn bonding_box_touching_trees(&self, on_x: bool, on_right: bool) -> impl Iterator<Item=usize> {
+    pub fn bonding_box_touching_trees(&self, border: Border) -> impl Iterator<Item=usize> {
 
         let (min_x, min_y, max_x, max_y) = self.bounding_box();
 
         self.rtree.iter()
             .filter(move |tree_wrapper| {
                 let envelope = tree_wrapper.envelope();
-                if on_x {
-                    if on_right {
-                        envelope.upper()[0] >= max_x
-                    } else {
-                        envelope.lower()[0] <= min_x
-                    }
-                } else {
-                    if on_right {
-                        envelope.upper()[1] >= max_y
-                    } else {
-                        envelope.lower()[1] <= min_y
-                    }
+                match border {
+                    Border::Left => envelope.lower()[0] <= min_x + f64::EPSILON,
+                    Border::Right => envelope.upper()[0] >= max_x - f64::EPSILON,
+                    Border::Top => envelope.upper()[1] >= max_y - f64::EPSILON,
+                    Border::Bottom => envelope.lower()[1] <= min_y + f64::EPSILON,
                 }
             })
             .map(|tree_wrapper| tree_wrapper.index)

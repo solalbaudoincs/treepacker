@@ -1,5 +1,5 @@
 use super::{Neighborhood, NeighborhoodRegistry};
-use crate::eval::Evaluator;
+use crate::eval::{Evaluator, ScoreEvaluator};
 use crate::prelude::Configuration;
 use rand::Rng;
 use rand::rngs::StdRng;
@@ -7,7 +7,7 @@ use rand::rngs::StdRng;
 /// Multi-armed bandit neighborhood that adaptively tunes probabilities
 /// to minimize the score of generated neighbors using UCB1 algorithm.
 #[derive(Clone)]
-pub struct BanditNeighborhood<E: Evaluator> {
+pub struct BanditNeighborhood {
     neighborhoods: Vec<NeighborhoodRegistry>,
     /// Total reward (negative delta score) accumulated for each arm
     rewards: Vec<f64>,
@@ -22,17 +22,15 @@ pub struct BanditNeighborhood<E: Evaluator> {
     /// Score of the configuration before the last move
     last_score: Option<f64>,
     discount_factor: f64,
-    evaluator: E,
 }
 
-impl<E: Evaluator> BanditNeighborhood<E> {
+impl BanditNeighborhood {
     /// Create a new BanditNeighborhood with equiprobable initial weights.
     /// Takes the same parameter format as RandomNeighborhood for compatibility,
     /// but ignores the probability values and starts equiprobable.
     pub fn new(
         params: Vec<(NeighborhoodRegistry, f64)>,
         discount_factor: f64,
-        evaluator: E,
     ) -> Self {
         let n = params.len();
         let neighborhoods: Vec<NeighborhoodRegistry> = params.into_iter().map(|(n, _)| n).collect();
@@ -46,7 +44,6 @@ impl<E: Evaluator> BanditNeighborhood<E> {
             last_arm: None,
             last_score: None,
             discount_factor,
-            evaluator,
         }
     }
 
@@ -123,10 +120,10 @@ impl<E: Evaluator> BanditNeighborhood<E> {
     }
 }
 
-impl<E: Evaluator> Neighborhood for BanditNeighborhood<E> {
+impl Neighborhood for BanditNeighborhood {
     fn get_neighbor(&mut self, config: &mut Configuration, rng: &mut StdRng) {
         // Update reward from previous iteration if applicable
-        let current_score = self.evaluator.evaluate(config);
+        let current_score = ScoreEvaluator::evaluate(config);
 
         // Select arm using UCB1
         let arm = self.select_arm(rng);
@@ -139,7 +136,7 @@ impl<E: Evaluator> Neighborhood for BanditNeighborhood<E> {
         // Generate neighbor using selected neighborhood
         self.neighborhoods[arm].get_neighbor(config, rng);
 
-        self.update_reward(self.evaluator.evaluate(config), current_score, arm);
+        self.update_reward(ScoreEvaluator::evaluate(config), current_score, arm);
     }
     fn get_stats(&self) -> String {
         let probs = self.get_probabilities();

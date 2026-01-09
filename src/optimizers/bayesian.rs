@@ -1,96 +1,80 @@
 use egobox_ego::EgorBuilder;
-use ndarray::{array, Array2, ArrayView2};
+use ndarray::{Array2, ArrayView2};
 
-use crate::optimizers::{Optimizer, ObjectiveFn};
+use crate::optimizers::{Optimizer, ImprovementOptimizer};
+use crate::objectives::{ImprovementObjective, Objective};
+use crate::eval::Evaluator;
+use crate::prelude::Configuration;
 
-/// Generic wrapper for objective functions to work with BayesianOptimizer
-pub struct BayesianObjective<P, F>
+#[derive(Clone)]
+pub struct BayesianObjective<O>
 where
-    F: ObjectiveFn<P>,
+    O: Objective<Vec<f64>> + Clone,
 {
-    objective_fn: F,
+    objective: O,
 }
 
-impl<P, F> BayesianObjective<P, F>
+impl<O> BayesianObjective<O>
 where
-    F: ObjectiveFn<P>,
+    O: Objective<Vec<f64>> + Clone,
 {
-    pub fn new(objective_fn: F) -> Self {
-        Self { objective_fn }
+    pub fn new(objective: O) -> Self {
+        Self { 
+            objective,
+        }
     }
 
-    pub fn score(&self, x: &ArrayView2<f64>) -> Array2<f64> {
+    pub fn score<E: Evaluator>(&self, x: &ArrayView2<f64>) -> Array2<f64> {
         let mut results = Array2::zeros((x.nrows(), 1));
+        let mut obj = self.objective.clone();
 
         for (i, row) in x.outer_iter().enumerate() {
-            
-            let score = self.evaluate(tree_angle, dy);
+            let params: Vec<f64> = row.to_vec();
+            let score = obj.evaluate::<E>(params);
             results[[i, 0]] = score;
         }
         
         results
     }
-
-    fn evaluate(&self, params: P) -> f64 {
-        (self.objective_fn)(params)
-    }
 }
 
-impl<P, F> Clone for BayesianObjective<P, F>
-where
-    F: ObjectiveFn<P> + Clone,
-{
-    fn clone(&self) -> Self {
-        Self {
-            objective_fn: self.objective_fn.clone(),
-        }
-    }
-}
-
-pub struct BayesianOptimizer {
+pub struct BayesianOptimizer<Obj> {
     pub max_iterations: usize,
     pub seed: u64,
+    pub objective: Obj,
 }
 
-impl BayesianOptimizer {
-    pub fn new(max_iterations: usize, seed: u64) -> Self {
+impl<Obj> BayesianOptimizer<Obj> {
+    pub fn new(max_iterations: usize, seed: u64, objective: Obj) -> Self {
         Self {
             max_iterations,
             seed,
+            objective,
         }
     }
+}
 
-    /// Optimizes the provided objective over the given search space ranges.
-    ///
-    /// # Arguments
-    ///
-    /// * `tree_angle_ranges` - Bounds for tree angle parameter [min, max]
-    /// * `config_angle_ranges` - Bounds for config angle parameter [min, max]
-    /// * `y_ranges` - Bounds for y parameter [min, max]
-    /// * `objective_fn` - Function to minimize taking (tree_angle, config_angle, y) and returning a score
-    ///
-    /// # Returns
-    ///
-    /// A tuple containing `(best_params, best_cost)`.
-    fn optimize<P, F>(
+impl<Obj: Objective<Vec<f64>> + Clone> Optimizer for BayesianOptimizer<Obj> {
+    fn optimize<E>(
         &self,
-        ranges : &(P, P),
-        objective_fn: F,
-    ) -> (P, f64)
+        ranges: &[(f64, f64)],
+    ) -> (Vec<f64>, f64)
     where
-        F: ObjectiveFn<P>,
+        E: Evaluator,
     {
         // Construire les bounds: chaque ligne est [min, max] pour un paramètre
-        let xlimits = array![
-            [tree_angle_ranges.0, tree_angle_ranges.1],
-            [dy_ranges.0, dy_ranges.1],
-            [dy_ranges.0, dy_ranges.1]
-        ];
+        let xlimits = Array2::from_shape_fn((ranges.len(), 2), |(i, j)| {
+            if j == 0 {
+                ranges[i].0
+            } else {
+                ranges[i].1
+            }
+        });
 
-        let problem = BayesianObjective::new(objective_fn);
+        let problem = BayesianObjective::new(self.objective.clone());
 
         // Construire et exécuter l'optimisation
-        let result = EgorBuilder::optimize(|x: &ArrayView2<f64>| problem.score(x))
+        let result = EgorBuilder::optimize(|x: &ArrayView2<f64>| problem.score::<E>(x))
             .configure(|config| {
                 config
                     .max_iters(self.max_iterations)
@@ -104,22 +88,21 @@ impl BayesianOptimizer {
         println!("Best position: {:?}", result.x_opt);
         println!("Best value: {:?}", result.y_opt);
 
-        ((result.x_opt[0], result.x_opt[1]), result.y_opt[0])
+        let result_x = result.x_opt.to_vec();
+        let result_y = result.y_opt[0];
+
+        (result_x, result_y)
     }
 }
 
-impl Optimizer for BayesianOptimizer {
-    fn optimize<P, F>(
-        &self,
-        ranges: &(P, P),
-        objective_fn: F,
-    ) -> (P, f64)
-    where
-        F: ObjectiveFn<P>,
-    {
-        self.optimize(
-            ranges,
-            objective_fn,
-        )
+impl<Obj> ImprovementOptimizer for BayesianOptimizer<Obj> 
+where
+    Obj: ImprovementObjective,
+{
+    fn set_nb_trees_to_add(&mut self, nb: usize) {
+        self.objective.set_nb_trees_to_add(nb);
+    }
+    fn set_base_configuration(&mut self, config: &Configuration) {
+        self.objective.set_base_configuration(config);
     }
 }

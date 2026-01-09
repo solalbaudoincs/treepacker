@@ -1,10 +1,8 @@
 use treepacker::collision_motor::christmas_tree::ChristmasTree;
-use treepacker::utils::Paving;
+use treepacker::utils::{Paving, PRECISION};
 use treepacker::submission_io::submission::Submission;
 
 fn main() {
-    let precision = 6;
-    let pattern_dimensions_precision = 10;
 
     //Best Angle: 291.50, Best DY: 0.0629, Score: 17.229657
 
@@ -17,7 +15,7 @@ fn main() {
     let tree1 = ChristmasTree::new(0.0, 0.0, 291.50);
     let dy = 0.0629;
 
-    let two_trees_config = Paving::create_initial_two_trees_config(tree1, dy, precision);
+    let two_trees_config = Paving::create_initial_pattern_config(tree1, dy, PRECISION);
 
     println!("Created two-trees configuration");
     println!("Tree 0: {}", two_trees_config.forest[0]);
@@ -33,10 +31,8 @@ fn main() {
             println!("Processing {} trees...", nb_trees);
         }
         
-        let mut solver = Paving::new(
-            two_trees_config.clone(), nb_trees, precision
-        );
-        solver.pave_optimal_square();
+        let mut solver = Paving::new(nb_trees, PRECISION);
+        solver.pave_optimal_square(&two_trees_config);
         
         if nb_trees <= 10 || nb_trees % 10 == 0 {
             println!("Paved configuration for {} trees.", nb_trees);

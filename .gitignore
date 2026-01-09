@@ -4,7 +4,6 @@ submissions/
 submissions_cache
 .ruff_cache
 .vscode
-submission.csv
-submission_cache.csv
 submission_cache.pkl
 .venv
+*.csv

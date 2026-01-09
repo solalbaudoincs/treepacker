@@ -4,15 +4,21 @@ pub use bayesian::{BayesianOptimizer, BayesianObjective};
 mod simplex;
 pub use simplex::SimplexOptimizer;
 
-pub trait ObjectiveFn<P> : Fn(P) -> f64 {}
+use crate::eval::Evaluator;
+use crate::prelude::{Configuration};
+
 
 pub trait Optimizer {
-    // An optimizer takes a parameter space and a scoring function, and returns the best parameters found
-    fn optimize<P, F>(
+    // An optimizer takes a parameter space and an objective, and returns the best parameters found
+    fn optimize<E>(
         &self, 
-        ranges: &(P, P),
-        objective_fn: F
-    ) -> (P, f64)
+        ranges: &[(f64, f64)],
+    ) -> (Vec<f64>, f64)
     where
-        F: ObjectiveFn<P>;
+        E: Evaluator;
+}
+
+pub trait ImprovementOptimizer {
+    fn set_nb_trees_to_add(&mut self, nb: usize);
+    fn set_base_configuration(&mut self, config: &Configuration);
 }

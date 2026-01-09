@@ -3,8 +3,8 @@ use crate::init::Initializer;
 use crate::neighborhood::Neighborhood;
 use crate::prelude::Configuration;
 
-pub trait Solver<E: Evaluator, N: Neighborhood, I: Initializer> {
-    fn solve(&mut self, eval: E, neighborhood: N) -> Vec<Configuration>;
+pub trait Solver<N: Neighborhood, I: Initializer> {
+    fn solve<E: Evaluator>(&mut self, neighborhood: N) -> Vec<Configuration>;
 }
 
 mod sa_solver;

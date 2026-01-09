@@ -12,7 +12,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut solver = SimulatedAnnealingSolver {
         max_iterations: 1000,
     };
-    let evaluator = ScoreEvaluator {};
     let neighborhood = BanditNeighborhood::new(
         vec![
             (
@@ -34,17 +33,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ),
         ],
         0.9,
-        evaluator,
     );
 
     let mut configurations = Solver::<
-        ScoreEvaluator,
-        BanditNeighborhood<ScoreEvaluator>,
+        BanditNeighborhood,
         TiledInitializer,
-    >::solve(&mut solver, evaluator, neighborhood);
+    >::solve::<ScoreEvaluator>(&mut solver, neighborhood);
     let mut total_score = 0.0;
     for config in configurations.iter_mut() {
-        let score = evaluator.evaluate(config);
+        let score = ScoreEvaluator::evaluate(config);
         total_score += score;
     }
     println!("Total Score: {}", total_score);

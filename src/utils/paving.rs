@@ -1,6 +1,27 @@
 // This module take a regulare configuration with two trees and paves a rectangle with them
 use crate::prelude::{ChristmasTree, Configuration, TREE_RADIUS};
 
+pub const PRECISION: usize = 10;
+
+#[derive(Clone, Copy)]
+pub enum Border {
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+
+impl Border {
+    pub fn opposite(&self) -> Border {
+        match self {
+            Border::Left => Border::Right,
+            Border::Right => Border::Left,
+            Border::Top => Border::Bottom,
+            Border::Bottom => Border::Top,
+        }
+    }
+}
+
 pub struct PavingPool {
     pub tree_buffer: Vec<ChristmasTree>,
     pub config_buffer: Configuration,
@@ -86,9 +107,6 @@ impl Paving {
     /// This method takes a configuration with two trees and returns a configuration
     /// with a line of trees paved from the pattern configuration forming a line
     pub fn pave_line(&mut self, pattern_config: &Configuration)  {
-
-        self.pool.config_buffer.clear();
-        self.pool.tree_buffer.clear();
         
         Self::get_rectangle(
             1,
@@ -96,7 +114,7 @@ impl Paving {
             pattern_config,
             &mut self.pool.tree_buffer,
             &mut self.pool.config_buffer,
-            self.precision,
+            PRECISION,
         );
     }
 
@@ -106,50 +124,50 @@ impl Paving {
         config_height: f64,
         pattern_width: f64,
         pattern_height: f64,
+        border: Border,
     ) -> (usize, usize) {
-        // Determine if we add patterns horizontally or vertically
-        // If config is wider: add vertically (below) -> rows varies, cols fixed
-        // If config is taller: add horizontally (right) -> cols varies, rows fixed
-        let is_wider = config_width > config_height;
         
         let mut best_cols = 1;
         let mut best_rows = 1;
         let mut best_ratio_diff = f64::INFINITY;
         
-        if is_wider {
-            // Add patterns vertically (stack below), keep width constant
-            // Try different row counts
-            for rows in 1..=nb_patterns {
-                let cols = (nb_patterns + rows - 1) / rows; // ceil to fit all patterns
-                
-                let total_width = config_width;
-                let total_height = config_height + rows as f64 * pattern_height;
-                
-                let ratio = total_width / total_height;
-                let ratio_diff = (ratio - 1.0).abs();
-                
-                if ratio_diff < best_ratio_diff {
-                    best_ratio_diff = ratio_diff;
-                    best_cols = cols;
-                    best_rows = rows;
+        match border {
+            Border::Top | Border::Bottom => {
+                // Add patterns vertically (stack below), keep width constant
+                // Try different row counts
+                for rows in 1..=nb_patterns {
+                    let cols = (nb_patterns + rows - 1) / rows; // ceil to fit all patterns
+                    
+                    let total_width = config_width;
+                    let total_height = config_height + rows as f64 * pattern_height;
+                    
+                    let ratio = total_width / total_height;
+                    let ratio_diff = (ratio - 1.0).abs();
+                    
+                    if ratio_diff < best_ratio_diff {
+                        best_ratio_diff = ratio_diff;
+                        best_cols = cols;
+                        best_rows = rows;
+                    }
                 }
             }
-        } else {
-            // Add patterns horizontally (extend right), keep height constant
-            // Try different column counts
-            for cols in 1..=nb_patterns {
-                let rows = (nb_patterns + cols - 1) / cols; // ceil to fit all patterns
-                
-                let total_width = config_width + cols as f64 * pattern_width;
-                let total_height = config_height;
-                
-                let ratio = total_width / total_height;
-                let ratio_diff = (ratio - 1.0).abs();
-                
-                if ratio_diff < best_ratio_diff {
-                    best_ratio_diff = ratio_diff;
-                    best_cols = cols;
-                    best_rows = rows;
+            Border::Left | Border::Right => {
+                // Add patterns horizontally (extend right), keep height constant
+                // Try different column counts
+                for cols in 1..=nb_patterns {
+                    let rows = (nb_patterns + cols - 1) / cols; // ceil to fit all patterns
+                    
+                    let total_width = config_width + cols as f64 * pattern_width;
+                    let total_height = config_height;
+                    
+                    let ratio = total_width / total_height;
+                    let ratio_diff = (ratio - 1.0).abs();
+                    
+                    if ratio_diff < best_ratio_diff {
+                        best_ratio_diff = ratio_diff;
+                        best_cols = cols;
+                        best_rows = rows;
+                    }
                 }
             }
         }
@@ -164,66 +182,105 @@ impl Paving {
         pattern_config: &Configuration,
         config: &mut Configuration,
         precision: usize,
-        is_wider: bool,
+        border: Border,
     ) {
-        if is_wider {
-            // Config is wider: extend vertically (down)
-            // Build columns and stack them horizontally
-            self.pool.tree_buffer.clear();
-            
-            // Calculate dy for building a column (pattern to pattern spacing)
-            let dy = Self::_compute_dy(pattern_config, pattern_config, precision);
-            Self::build_column(nb_rows, dy, pattern_config, &mut self.pool.tree_buffer);
-            
-            // Create temporary config from the column to calculate spacing with existing config
-            let col_config = Configuration::new(self.pool.tree_buffer.clone());
-            
-            // Calculate dx for attaching the column to the existing config
-            let dx = Self::_compute_dx(config, &col_config, precision);
-            
-            // Add the first column to the configuration
-            config.forest.extend_from_slice(&self.pool.tree_buffer[..]);
-            config.rebuild_rtree();
-            
-            // Calculate dx for stacking columns horizontally (column to column spacing)
-            let dx_internal = Self::_compute_dx(&col_config, &col_config, precision);
-            
-            // Stack remaining columns
-            for i in 1..nb_cols {
-                for tree in self.pool.tree_buffer.iter() {
-                    let mut new_tree = tree.clone();
-                    new_tree.center_x += dx + dx_internal * (i - 1) as f64;
-                    config.forest.push(new_tree);
+        self.pool.tree_buffer.clear();
+
+        match border {
+            Border::Bottom => {
+                
+                let dy = Self::_compute_dy(pattern_config, pattern_config, precision);
+                Self::build_column(nb_rows, dy, pattern_config, &mut self.pool.tree_buffer);
+                
+                let col_config = Configuration::new(self.pool.tree_buffer.clone());
+                let dx = Self::_compute_dx(config, &col_config, precision);
+                
+                // Calculate vertical offset to place below existing config
+                let (_, _, _, config_max_y) = config.bounding_box();
+                let (_, col_min_y, _, _) = col_config.bounding_box();
+                let dy_offset = config_max_y - col_min_y + Self::_compute_dy(config, &col_config, precision);
+                
+                // Stack columns horizontally
+                let dx_internal = Self::_compute_dx(&col_config, &col_config, precision);
+                for i in 0..nb_cols {
+                    for tree in self.pool.tree_buffer.iter() {
+                        let mut new_tree = tree.clone();
+                        new_tree.center_x += dx + dx_internal * i as f64;
+                        new_tree.center_y += dy_offset;
+                        config.forest.push(new_tree);
+                    }
                 }
             }
-        } else {
-            // Config is taller: extend horizontally (right)
-            // Build rows and stack them vertically
-            self.pool.tree_buffer.clear();
-            
-            // Calculate dx for building a row (pattern to pattern spacing)
-            let dx = Self::_compute_dx(pattern_config, pattern_config, precision);
-            Self::build_row(nb_cols, dx, pattern_config, &mut self.pool.tree_buffer);
-            
-            // Create temporary config from the row to calculate spacing with existing config
-            let row_config = Configuration::new(self.pool.tree_buffer.clone());
-            
-            // Calculate dy for attaching the row to the existing config
-            let dy = Self::_compute_dy(config, &row_config, precision);
-            
-            // Add the first row to the configuration
-            config.forest.extend_from_slice(&self.pool.tree_buffer[..]);
-            config.rebuild_rtree();
-            
-            // Calculate dy for stacking rows vertically (row to row spacing)
-            let dy_internal = Self::_compute_dy(&row_config, &row_config, precision);
-            
-            // Stack remaining rows
-            for i in 1..nb_rows {
-                for tree in self.pool.tree_buffer.iter() {
-                    let mut new_tree = tree.clone();
-                    new_tree.center_y += dy + dy_internal * (i - 1) as f64;
-                    config.forest.push(new_tree);
+            Border::Top => {
+                
+                let dy = Self::_compute_dy(pattern_config, pattern_config, precision);
+                Self::build_column(nb_rows, dy, pattern_config, &mut self.pool.tree_buffer);
+                
+                let col_config = Configuration::new(self.pool.tree_buffer.clone());
+                let dx = Self::_compute_dx(config, &col_config, precision);
+                
+                // Calculate vertical offset to place above existing config
+                let (_, config_min_y, _, _) = config.bounding_box();
+                let (_, _, _, col_max_y) = col_config.bounding_box();
+                let dy_offset = config_min_y - col_max_y - Self::_compute_dy(&col_config, config, precision);
+                
+                // Stack columns horizontally
+                let dx_internal = Self::_compute_dx(&col_config, &col_config, precision);
+                for i in 0..nb_cols {
+                    for tree in self.pool.tree_buffer.iter() {
+                        let mut new_tree = tree.clone();
+                        new_tree.center_x += dx + dx_internal * i as f64;
+                        new_tree.center_y += dy_offset;
+                        config.forest.push(new_tree);
+                    }
+                }
+            }
+            Border::Right => {
+                
+                let dx = Self::_compute_dx(pattern_config, pattern_config, precision);
+                Self::build_row(nb_cols, dx, pattern_config, &mut self.pool.tree_buffer);
+                
+                let row_config = Configuration::new(self.pool.tree_buffer.clone());
+                let dy = Self::_compute_dy(config, &row_config, precision);
+                
+                // Calculate horizontal offset to place to the right of existing config
+                let (_, _, config_max_x, _) = config.bounding_box();
+                let (row_min_x, _, _, _) = row_config.bounding_box();
+                let dx_offset = config_max_x - row_min_x + Self::_compute_dx(config, &row_config, precision);
+                
+                // Stack rows vertically
+                let dy_internal = Self::_compute_dy(&row_config, &row_config, precision);
+                for i in 0..nb_rows {
+                    for tree in self.pool.tree_buffer.iter() {
+                        let mut new_tree = tree.clone();
+                        new_tree.center_x += dx_offset;
+                        new_tree.center_y += dy + dy_internal * i as f64;
+                        config.forest.push(new_tree);
+                    }
+                }
+            }
+            Border::Left => {
+                
+                let dx = Self::_compute_dx(pattern_config, pattern_config, precision);
+                Self::build_row(nb_cols, dx, pattern_config, &mut self.pool.tree_buffer);
+                
+                let row_config = Configuration::new(self.pool.tree_buffer.clone());
+                let dy = Self::_compute_dy(config, &row_config, precision);
+                
+                // Calculate horizontal offset to place to the left of existing config
+                let (config_min_x, _, _, _) = config.bounding_box();
+                let (_, _, row_max_x, _) = row_config.bounding_box();
+                let dx_offset = config_min_x - row_max_x - Self::_compute_dx(&row_config, config, precision);
+                
+                // Stack rows vertically
+                let dy_internal = Self::_compute_dy(&row_config, &row_config, precision);
+                for i in 0..nb_rows {
+                    for tree in self.pool.tree_buffer.iter() {
+                        let mut new_tree = tree.clone();
+                        new_tree.center_x += dx_offset;
+                        new_tree.center_y += dy + dy_internal * i as f64;
+                        config.forest.push(new_tree);
+                    }
                 }
             }
         }
@@ -232,7 +289,7 @@ impl Paving {
     }
 
     pub fn pave_optimal_split(
-        &mut self, nb_patterns: usize, pattern_config: &Configuration, config: &mut Configuration
+        &mut self, nb_patterns_to_add: usize, pattern_config: &Configuration, config: &mut Configuration, border: Border
     )  {
         let (config_width, config_height) 
             = config.bounding_box_dimensions();
@@ -242,11 +299,12 @@ impl Paving {
 
         // Choose the orientation that gives the best fitting rectangle
         let (best_cols, best_rows) = Self::find_best_split_grid_layout(
-            nb_patterns,
+            nb_patterns_to_add,
             config_width,
             config_height,
             pattern_width,
             pattern_height,
+            border,
         );
 
         self.pool.config_buffer.clear();
@@ -257,8 +315,8 @@ impl Paving {
             best_rows,
             pattern_config,
             config,
-            self.precision,
-            pattern_width > pattern_height,
+            PRECISION,
+            border,
         );
     }
 
@@ -326,39 +384,6 @@ impl Paving {
         self.pave_rectangle(best_cols, best_rows, pattern_config);
     }
 
-    /// This method paves a rectangle exactly fitting the dimensions given
-    /// with the maximum number of trees possible. Returns the number of trees placed,
-    /// in order to keep track if we have already placed all trees.
-    /// 
-    /// # Arguments
-    /// * `width` - The width of the rectangle
-    /// * `height` - The height of the rectangle
-    ///
-    /// # Returns
-    /// * `usize` - The number of trees placed in the rectangle
-    pub fn pave_exact_rectangle(&mut self, width: f64, height: f64, pattern_config: &Configuration) -> usize {
-        self.pool.config_buffer.clear();
-        self.pool.tree_buffer.clear();
-        // Calculate how many two-tree configurations fit in the given dimensions
-
-        let (approximated_two_tree_pattern_width, approximated_two_tree_pattern_height) =
-            self.estimate_pattern_dimensions(pattern_config);
-
-        let nb_cols = (width / approximated_two_tree_pattern_width).floor() as usize; // number of two-tree configs along width, we under
-        let nb_rows = (height / approximated_two_tree_pattern_height).floor() as usize;
-
-        Self::get_rectangle(
-            nb_cols,
-            nb_rows,
-            pattern_config,
-            &mut self.pool.tree_buffer,
-            &mut self.pool.config_buffer,
-            self.precision,
-        );
-
-        self.pool.config_buffer.forest.len()
-    }
-
     /// This method paves a rectangle with given number of columns and rows
     /// using the two-trees configuration
     /// 
@@ -376,7 +401,7 @@ impl Paving {
             pattern_config,
             &mut self.pool.tree_buffer,
             &mut self.pool.config_buffer,
-            self.precision,
+            PRECISION,
         );
     }
 
@@ -387,12 +412,12 @@ impl Paving {
     ///* `(pattern_width, pattern_height)` - The estimated width and height of the pattern
     fn estimate_pattern_dimensions(&mut self, pattern_config: &Configuration) -> (f64, f64) {
 
-        self.pave_rectangle(self.precision, self.precision, pattern_config);
+        self.pave_rectangle(PRECISION, PRECISION, pattern_config);
         
         let (pattern_width, pattern_height) = self.pool.config_buffer.bounding_box_dimensions();
 
-        let two_tree_pattern_width = pattern_width / self.precision as f64;
-        let two_tree_pattern_height = pattern_height / self.precision as f64;
+        let two_tree_pattern_width = pattern_width / PRECISION as f64;
+        let two_tree_pattern_height = pattern_height / PRECISION as f64;
         (two_tree_pattern_width, two_tree_pattern_height)
     }
     
@@ -463,10 +488,9 @@ impl Paving {
         config: &mut Configuration,
         precision: usize,
     ) {
+        row_config.clear();
+        config.clear();
 
-        if !row_config.is_empty() || !config.forest.is_empty() {
-            panic!("Error: row_config and config must be clear before building the rectangle.");
-        }
         let dx = Self::_compute_dx(pattern_config, pattern_config, precision);        
         Self::build_row(nb_cols, dx, pattern_config, row_config);
 

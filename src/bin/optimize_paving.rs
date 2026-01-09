@@ -1,22 +1,12 @@
 use treepacker::collision_motor::christmas_tree::ChristmasTree;
-use treepacker::eval::{AreaEvaluator};
-use treepacker::optimizers::{SimplexOptimizer, BayesianOptimizer, Optimizer};
-use treepacker::utils::Paving;
-use treepacker::objectives::{TwoTreeRectangleObjective, TwoTreeLineObjective, TwoTreeObjective};
+use treepacker::eval::AreaEvaluator;
+use treepacker::optimizers::{BayesianOptimizer, Optimizer};
+use treepacker::utils::{PRECISION, Paving};
+use treepacker::objectives::TwoTreeLayoutObjective;
 use treepacker::submission_io::submission::Submission;
 
 fn main() {
-    let precision = 5;
-    let pattern_dimensions_precision = 10;
     let max_iter = 1000;
-    let alpha = 1.0;
-    let gamma = 2.0;
-    let sigma = 0.5;
-    let rho = 0.5;
-    let sd_tol = f64::EPSILON;
-    let eval = AreaEvaluator {};
-    // Use Simulated Annealing optimization
-    let optimizer = BayesianOptimizer::new(max_iter, 42);
     
     let tree_angle_range = (0.0, 360.0);
     let dy_range = (-0.5, 0.5);
@@ -24,28 +14,28 @@ fn main() {
     // 1. Run optimization once for a reference tree count
     let nb_trees_ref = 100;
     let rectangle_dimensions = (3, 3);
-    let line_dimensions = 25;
-    println!("=== Running Simplex Optimization for {} trees ===", nb_trees_ref);
+    // let line_dimensions = 25;
+    println!("=== Running Bayesian Optimization for {} trees ===", nb_trees_ref);
     
-    let objective = TwoTreeRectangleObjective::new(
-        rectangle_dimensions, precision, pattern_dimensions_precision, eval.clone()
+    let objective = TwoTreeLayoutObjective::new(
+        (rectangle_dimensions.0, rectangle_dimensions.1), PRECISION
     );
     
-    let (best_params, best_score) =
-        optimizer.optimize(
-            tree_angle_range, dy_range, move |tree_angle, dy| objective.evaluate(tree_angle, dy)
-        );
+    // Use Bayesian optimization
+    let optimizer = BayesianOptimizer::new(max_iter, 42, objective);
+    
+    let ranges = vec![tree_angle_range, dy_range];
+    let (best_params, best_score) = optimizer.optimize::<AreaEvaluator>(&ranges);
 
-    let best_angle = best_params.0;
-    let best_dy = best_params.1;
+    let best_angle = best_params[0];
+    let best_dy = best_params[1];
 
     println!("Optimization finished!");
     println!("Best Angle: {:.5}, Best DY: {:.5}, Score: {:.3}", best_angle, best_dy, best_score);
 
     // 2. Create the optimal two-trees configuration with these parameters
     let tree1 = ChristmasTree::new(0.0, 0.0, best_angle);
-    let two_trees_config = Paving
-        ::create_initial_two_trees_config(tree1, best_dy, precision);
+    let two_trees_config = Paving::create_initial_pattern_config(tree1, best_dy, PRECISION);
     
     println!("\n=== Creating rectangles for all tree counts ===");
 
@@ -57,8 +47,8 @@ fn main() {
             println!("Processing {} trees...", nb_trees);
         }
         
-        let mut solver = Paving::new(two_trees_config.clone(), nb_trees, precision);
-        solver.pave_optimal_square();
+        let mut solver = Paving::new(nb_trees, PRECISION);
+        solver.pave_optimal_square(&two_trees_config);
 
         all_configs.push(solver.pool.config_buffer.clone());
     }

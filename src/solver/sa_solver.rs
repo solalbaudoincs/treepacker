@@ -18,10 +18,10 @@ pub struct SimulatedAnnealingSolver {
     pub max_iterations: usize,
 }
 
-impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer> Solver<E, N, I>
+impl<N: Neighborhood + Send + Sync, I: Initializer> Solver<N, I>
     for SimulatedAnnealingSolver
 {
-    fn solve(&mut self, eval: E, neighborhood: N) -> Vec<Configuration> {
+    fn solve<E: Evaluator>(&mut self, neighborhood: N) -> Vec<Configuration> {
         println!("Starting Simulated Annealing Solver...");
         let iterations = (1..201).collect::<Vec<_>>();
         let pb = ProgressBar::new(iterations.len() as u64);
@@ -44,12 +44,11 @@ impl<E: Evaluator + Send + Sync, N: Neighborhood + Send + Sync, I: Initializer> 
                     0.2,  // stopping_probability
                     0.9,  // delta_fitness_smoothing_factor
                     self.max_iterations,
-                    eval,
                     neighborhood.clone(),
                     StdRng::from_os_rng(), // Different seed per iteration
                 );
-                let mut config = heuristic.run(config);
-                let score = eval.evaluate(&mut config);
+                let mut config = heuristic.run::<E>(config);
+                let score = E::evaluate(&mut config);
                 {
                     let mut scores_locked = scores.lock().unwrap();
                     scores_locked[n - 1] = score;

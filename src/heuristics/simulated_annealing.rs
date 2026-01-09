@@ -8,7 +8,7 @@ use rand::Rng;
 use rand::rngs::StdRng;
 
 #[derive(Clone)]
-pub struct SimulatedAnnealing<E: Evaluator, N: Neighborhood> {
+pub struct SimulatedAnnealing<N: Neighborhood> {
     pub initial_temperature: f64,
     pub cooling_rate: f64,
     pub temperature: f64,
@@ -16,7 +16,6 @@ pub struct SimulatedAnnealing<E: Evaluator, N: Neighborhood> {
     // Hyperparameter that controls the acceptance probability and the scale of the problem in the acceptance probability function
     pub acceptance_probability_factor: f64,
 
-    pub eval: E,
     pub neighborhood: N,
     pub rng: StdRng,
 
@@ -49,7 +48,7 @@ pub struct SimulatedAnnealing<E: Evaluator, N: Neighborhood> {
     pub current_score: Option<f64>,
 }
 
-impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
+impl<N: Neighborhood> SimulatedAnnealing<N> {
     pub fn new(
         initial_temperature: f64,
         acceptance_probability_factor: f64,
@@ -58,7 +57,6 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
         stopping_probability: f64,
         delta_fitness_smoothing_factor: f64,
         max_iterations: usize,
-        eval: E,
         neighborhood: N,
         rng: StdRng,
     ) -> Self {
@@ -70,7 +68,6 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
             temperature: initial_temperature,
             acceptance_probability_factor,
             max_iterations,
-            eval,
             neighborhood,
             rng,
             avg_acceptance_rate: None,
@@ -167,16 +164,16 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
         }
     }
 
-    pub fn single_step(&mut self, mut config: Configuration) -> Configuration {
+    pub fn single_step<E: Evaluator>(&mut self, config: Configuration) -> Configuration {
         let mut neighbor = config.clone();
 
         self.neighborhood.get_neighbor(&mut neighbor, &mut self.rng);
 
         let current_score = self
             .current_score
-            .get_or_insert_with(|| self.eval.evaluate(&mut config));
+            .get_or_insert_with(|| E::evaluate(&config));
 
-        let neighbor_score = self.eval.evaluate(&mut neighbor);
+        let neighbor_score = E::evaluate(&neighbor);
 
         let accept_prob = Self::acceptance_probability(
             self.acceptance_probability_factor,
@@ -239,15 +236,15 @@ impl<E: Evaluator, N: Neighborhood> SimulatedAnnealing<E, N> {
     }
 }
 
-impl<E: Evaluator, N: Neighborhood> Heuristic for SimulatedAnnealing<E, N> {
-    fn run(&mut self, config: Configuration) -> Configuration {
+impl<N: Neighborhood, > Heuristic for SimulatedAnnealing<N> {
+    fn run<E: Evaluator>(&mut self, config: Configuration) -> Configuration {
         let mut conf_copy = config.clone();
         self.best_config = Some(config.clone());
-        let initial_score = self.eval.evaluate(&mut conf_copy);
+        let initial_score = E::evaluate(&mut conf_copy);
         self.best_fitness = initial_score;
         self.current_score = Some(initial_score);
         while !self.stop_condition_met() {
-            conf_copy = self.single_step(conf_copy);
+            conf_copy = self.single_step::<E>(conf_copy);
         }
         self.best_config.clone().unwrap_or(conf_copy)
     }
