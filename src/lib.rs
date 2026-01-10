@@ -15,6 +15,7 @@ pub mod objectives;
 pub mod utils;
 pub mod visualisation;
 pub mod optimizers;
+pub mod live;
 pub mod gui;
 #[cfg(test)]
 pub mod tests;

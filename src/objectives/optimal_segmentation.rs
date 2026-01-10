@@ -4,7 +4,6 @@ use crate::prelude::ChristmasTree;
 use crate::utils::{Paving, PRECISION, Border};
 use crate::objectives::{Objective};
 use crate::objectives::ImprovementObjective;
-use crate::log_info;
 
 #[derive(Clone)]
 pub struct TwoTreePavingOptimalSplit {
@@ -77,10 +76,8 @@ impl TwoTreePavingOptimalSplit {
 
         // We return the best score found
         if score1 < score2 {
-            log_info!("score : {}", score1);
             score1
         } else {
-            log_info!("score : {}", score2);
             score2
         }
     }
@@ -166,10 +163,8 @@ impl OneTreePavingOptimalSplit {
         let score2 = E::evaluate(&self.opposite_config_buffer);
 
         if score1 < score2 {
-            log_info!("score : {}", score1);
             score1
         } else {
-             log_info!("score : {}", score2);
             score2
         }
     }

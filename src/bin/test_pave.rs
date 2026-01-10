@@ -3,6 +3,8 @@ use treepacker::utils::Paving;
 use treepacker::visualisation::plot_config;
 
 fn main() {
+    treepacker::utils::signal::install_ctrlc_handler();
+
     let precision = 6;
     let tree0 = ChristmasTree::new(0.0, 0.0, 154.945);
     let two_trees_config = Paving::create_initial_pattern_config(tree0, -0.700, precision);

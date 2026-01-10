@@ -4525,6 +4525,7 @@ dependencies = [
  "argmin-math",
  "coarse-prof",
  "csv",
+ "ctrlc",
  "eframe",
  "egobox-ego",
  "egui_plot",

@@ -5,7 +5,6 @@ use crate::optimizers::{ImprovementOptimizer, Optimizer};
 use crate::objectives::{Objective, ImprovementObjective};
 use crate::eval::Evaluator;
 use crate::prelude::Configuration;
-use crate::log_info;
 
 
 pub struct SimplexOptimizer<Obj> {
@@ -92,9 +91,6 @@ impl<Obj: Objective<Vec<f64>> + Clone> SimplexOptimizer<Obj> {
 
         let best_params = result.state().best_param.clone().unwrap();
         let best_cost = result.state().best_cost;
-
-        log_info!("Best position: {:?}", best_params);
-        log_info!("Best value: {:?}", best_cost);
 
         (best_params, best_cost)
     }

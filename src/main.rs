@@ -10,6 +10,8 @@ use treepacker::prelude::Submission;
 use treepacker::log_info;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    treepacker::utils::signal::install_ctrlc_handler();
+
     let mut solver = SimulatedAnnealingSolver {
         max_iterations: 1000,
     };

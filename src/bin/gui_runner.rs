@@ -1,4 +1,5 @@
-use treepacker::gui::{TreePackerApp, GuiMessage};
+use treepacker::gui::TreePackerApp;
+use treepacker::live::LiveMessage;
 use treepacker::collision_motor::configuration::Configuration;
 use treepacker::collision_motor::christmas_tree::ChristmasTree;
 use eframe::NativeOptions;
@@ -8,6 +9,8 @@ use std::time::Duration;
 use rand::Rng;
 
 fn main() -> eframe::Result<()> {
+    treepacker::utils::signal::install_ctrlc_handler();
+
     // 1. Create a channel for communication
     let (tx, rx) = mpsc::channel();
 
@@ -38,11 +41,12 @@ fn main() -> eframe::Result<()> {
                 }
                 
                 // Send updates
-                let _ = tx.send(GuiMessage::UpdateConfig(config.clone()));
-                let _ = tx.send(GuiMessage::UpdateScore(i as f64, score));
-                let _ = tx.send(GuiMessage::Log(format!("Iteration {}: Added tree (Total {})", i, config.forest.len())));
+                let _ = tx.send(LiveMessage::CurrentConfig(config.clone()));
+                let _ = tx.send(LiveMessage::BestConfig(config.clone()));
+                let _ = tx.send(LiveMessage::UpdateScore(i as f64, score));
+                let _ = tx.send(LiveMessage::Log(format!("Iteration {}: Added tree (Total {})", i, config.forest.len())));
             } else {
-                 let _ = tx.send(GuiMessage::Log(format!("Iteration {}: Collision detected", i)));
+                 let _ = tx.send(LiveMessage::Log(format!("Iteration {}: Collision detected", i)));
             }
         }
     });

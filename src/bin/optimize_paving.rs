@@ -7,6 +7,8 @@ use treepacker::submission_io::submission::Submission;
 use treepacker::log_info;
 
 fn main() {
+    treepacker::utils::signal::install_ctrlc_handler();
+
     let max_iter = 1000;
     
     let tree_angle_range = (0.0, 360.0);

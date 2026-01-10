@@ -5,6 +5,8 @@ use crate::optimizers::BayesianOptimizer;
 use crate::prelude::Configuration;
 use crate::utils::{Border, PRECISION, PatternSize, Paving};
 use crate::utils::{OptimizerInsertionStrategy, InsertionStrategy};
+use crate::live::LiveMessage;
+use std::sync::mpsc::Sender;
 
 pub struct BacktrackingPool {
     pub best_config_buffer: Configuration,
@@ -43,6 +45,8 @@ pub struct BacktrackingSolver {
     pub optimizer_max_iterations: usize,
     pub seed: u64,
     pub pool: BacktrackingPool,
+    pub live_sender: Option<Sender<LiveMessage>>,
+    pub live_iter: u64,
 }
 
 impl BacktrackingSolver {
@@ -54,6 +58,18 @@ impl BacktrackingSolver {
             optimizer_max_iterations,
             seed,
             pool,
+            live_sender: None,
+            live_iter: 0,
+        }
+    }
+
+    pub fn set_live_sender(&mut self, sender: Sender<LiveMessage>) {
+        self.live_sender = Some(sender);
+    }
+
+    fn emit(&self, msg: LiveMessage) {
+        if let Some(tx) = &self.live_sender {
+            let _ = tx.send(msg);
         }
     }
 
@@ -152,25 +168,6 @@ impl BacktrackingSolver {
     fn insert_trees<E: Evaluator>(
         &mut self, nb_trees_to_add: usize, border: Border
     ) {
-        // Try both insertion strategies (pattern size 1 and pattern size 2) and keep the best one
-        let (config_width, config_height) = self.pool.current_config_buffer.bounding_box_dimensions();
-
-        // Calculate rectangle dimensions based on what's missing to make a square
-        let target_dimension = config_width.max(config_height);
-        let rectangle_dimensions = match border {
-            Border::Left | Border::Right => {
-                // Adding on left/right, so we need to extend width
-                let missing_width = target_dimension - config_width;
-                (missing_width, config_height)
-            },
-            Border::Top | Border::Bottom => {
-                // Adding on top/bottom, so we need to extend height
-                let missing_height = target_dimension - config_height;
-                (config_width, missing_height)
-            },
-        };
-
-        log_info!("Target rectangle dimensions: {:?}", rectangle_dimensions);
 
         // Init buffers with current state
         self.pool.buffer_size1.clone_from(&self.pool.current_config_buffer);
@@ -178,7 +175,6 @@ impl BacktrackingSolver {
 
         // Strategy 2
         {
-            log_info!("Trying insertion strategy with PatternSize::Size2");
             let mut objective = TwoTreePavingOptimalSplit
                 ::pre_allocate(self.pool.buffer_size2.forest.len() + nb_trees_to_add);
             objective.set_base_configuration(&self.pool.buffer_size2);
@@ -192,12 +188,10 @@ impl BacktrackingSolver {
                 ranges,
                 PatternSize::Size2,
             );
-            log_info!("Using insertion strategy: {}", strategy.name());
             strategy.insert::<E>(&mut self.pool.buffer_size2, nb_trees_to_add, border, PatternSize::Size2);
         }
         // Strategy 1
         {
-            log_info!("Trying insertion strategy with PatternSize::Size1");
             let mut objective = OneTreePavingOptimalSplit
                 ::pre_allocate(self.pool.buffer_size1.forest.len() + nb_trees_to_add);
             objective.set_base_configuration(&self.pool.buffer_size1);
@@ -211,7 +205,6 @@ impl BacktrackingSolver {
                 ranges,
                 PatternSize::Size1,
             );
-            log_info!("Using insertion strategy: {}", strategy.name());
             strategy.insert::<E>(&mut self.pool.buffer_size1, nb_trees_to_add, border, PatternSize::Size1);
         }
 
@@ -219,22 +212,62 @@ impl BacktrackingSolver {
         let score1 = E::evaluate(&self.pool.buffer_size1);
         let score2 = E::evaluate(&self.pool.buffer_size2);
 
-        log_info!("Score1: {}, Score2: {}", score1, score2);
-
-        let best_buffer = if score1 < score2 {
-            &self.pool.buffer_size1
+        let use_size1 = score1 < score2;
+        let best_score_strategies = if use_size1 { score1 } else { score2 };
+        let best_pattern_str = if use_size1 { "Size1" } else { "Size2" };
+        let current_snapshot = if use_size1 {
+            self.pool.buffer_size1.clone()
         } else {
-            &self.pool.buffer_size2
+            self.pool.buffer_size2.clone()
         };
-
-        let best_score_strategies = if score1 < score2 { score1 } else { score2 };
+        let border_str = match border {
+            Border::Left => "Left",
+            Border::Right => "Right",
+            Border::Top => "Top",
+            Border::Bottom => "Bottom",
+        };
         let best_global_score = E::evaluate(&self.pool.best_config_buffer);
 
+        // "Current" snapshot for the GUI: best attempt from this insertion step.
+        self.emit(LiveMessage::CurrentConfig(current_snapshot));
+
         if best_score_strategies < best_global_score {
-            log_info!("Configuration improved: {} < {}", best_score_strategies, best_global_score);
-            self.pool.best_config_buffer.clone_from(best_buffer);
+            let msg = format!(
+                "Configuration improved using pattern {} (add {} trees on {}): {} < {}",
+                best_pattern_str,
+                nb_trees_to_add,
+                border_str,
+                best_score_strategies,
+                best_global_score
+            );
+            log_info!("{}", msg);
+
+            if use_size1 {
+                self.pool.best_config_buffer.clone_from(&self.pool.buffer_size1);
+            } else {
+                self.pool.best_config_buffer.clone_from(&self.pool.buffer_size2);
+            }
+
+            self.live_iter += 1;
+            let new_best = E::evaluate(&self.pool.best_config_buffer);
+            self.emit(LiveMessage::BestConfig(self.pool.best_config_buffer.clone()));
+            self.emit(LiveMessage::UpdateScore(self.live_iter as f64, new_best));
+            self.emit(LiveMessage::Log(msg));
         } else {
-            log_info!("Configuration did not improve");
+            let msg = format!(
+                "Configuration did not improve using best pattern {} (add {} trees on {}): {} >= {}",
+                best_pattern_str,
+                nb_trees_to_add,
+                border_str,
+                best_score_strategies,
+                best_global_score
+            );
+            log_info!("{}", msg);
+
+            self.live_iter += 1;
+            self.emit(LiveMessage::BestConfig(self.pool.best_config_buffer.clone()));
+            self.emit(LiveMessage::UpdateScore(self.live_iter as f64, best_global_score));
+            self.emit(LiveMessage::Log(msg));
         }
         
         // Reset current configuration to the best one found so far (revert if no improvement)
@@ -250,9 +283,19 @@ impl BacktrackingSolver {
         self.pool.clear();
         self.initialize(init_config_pattern, nb_trees, PRECISION);
 
+        self.emit(LiveMessage::BestConfig(self.pool.best_config_buffer.clone()));
+        self.emit(LiveMessage::CurrentConfig(self.pool.current_config_buffer.clone()));
+
         let initial_score = E::evaluate(&self.pool.best_config_buffer);
         log_info!("Initial score: {:.6}", initial_score);
         log_info!("Initial configuration has {} trees", self.pool.current_config_buffer.forest.len());
+
+        self.emit(LiveMessage::UpdateScore(self.live_iter as f64, initial_score));
+        self.emit(LiveMessage::Log(format!(
+            "Initial score: {:.6} ({} trees)",
+            initial_score,
+            self.pool.current_config_buffer.forest.len()
+        )));
 
         for _ in 0..self.max_steps {
             self.backtrack::<E>();

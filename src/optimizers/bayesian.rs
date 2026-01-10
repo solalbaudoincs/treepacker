@@ -1,6 +1,5 @@
 use egobox_ego::EgorBuilder;
 use ndarray::{Array2, ArrayView2};
-use crate::log_info;
 
 use crate::optimizers::{Optimizer, ImprovementOptimizer};
 use crate::objectives::{ImprovementObjective, Objective};
@@ -45,6 +44,21 @@ pub struct BayesianOptimizer<Obj> {
     pub objective: Obj,
 }
 
+fn maybe_silence_egobox_logs() {
+    // egobox_ego appears to initialize its own logging (tracing) internally.
+    // Setting these env vars *before* running the solver is the most reliable way
+    // to keep it quiet without impacting our own println-based macros.
+    //
+    // If the user already provided settings, do not override.
+    if std::env::var_os("RUST_LOG").is_none() {
+        // Rust 2024: mutating process environment is `unsafe` (data race potential).
+        unsafe { std::env::set_var("RUST_LOG", "egobox_ego=warn") };
+    }
+    if std::env::var_os("EGOBOX_LOG").is_none() {
+        unsafe { std::env::set_var("EGOBOX_LOG", "false") };
+    }
+}
+
 impl<Obj> BayesianOptimizer<Obj> {
     pub fn new(max_iterations: usize, seed: u64, objective: Obj) -> Self {
         Self {
@@ -63,6 +77,8 @@ impl<Obj: Objective<Vec<f64>> + Clone> Optimizer for BayesianOptimizer<Obj> {
     where
         E: Evaluator,
     {
+        maybe_silence_egobox_logs();
+
         // Construire les bounds: chaque ligne est [min, max] pour un paramètre
         let xlimits = Array2::from_shape_fn((ranges.len(), 2), |(i, j)| {
             if j == 0 {
@@ -85,9 +101,6 @@ impl<Obj: Objective<Vec<f64>> + Clone> Optimizer for BayesianOptimizer<Obj> {
             .expect("Egor configured")
             .run()
             .expect("Egor optimization");
-
-        log_info!("Best position: {:?}", result.x_opt);
-        log_info!("Best value: {:?}", result.y_opt);
 
         let result_x = result.x_opt.to_vec();
         let result_y = result.y_opt[0];

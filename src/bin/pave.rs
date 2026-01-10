@@ -4,6 +4,8 @@ use treepacker::submission_io::submission::Submission;
 use treepacker::log_info;
 
 fn main() {
+    treepacker::utils::signal::install_ctrlc_handler();
+
 
     //Best Angle: 291.50, Best DY: 0.0629, Score: 17.229657
 

@@ -94,8 +94,6 @@ impl TwoTreeLayoutObjective {
 
         let score = E::evaluate(&mut rectangle_config);
 
-        log_info!("score : {}", score);
-
         score
     }
 

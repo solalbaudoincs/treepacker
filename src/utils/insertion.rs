@@ -85,7 +85,7 @@ where
                 let angle = best_params[1];
                 let tree = ChristmasTree::new(0.0, 0.0, angle);
                 pattern_config = Paving::create_initial_pattern_config(tree, dy, PRECISION);
-                nb_patterns_to_add = nb_trees_to_add / 2;
+                nb_patterns_to_add = nb_trees_to_add / 2 + 1 * (nb_trees_to_add % 2);
             },
         }
 

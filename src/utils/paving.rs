@@ -1,6 +1,5 @@
 // This module take a regulare configuration with two trees and paves a rectangle with them
 use crate::prelude::{ChristmasTree, Configuration, TREE_RADIUS};
-use crate::log_info;
 
 pub const PRECISION: usize = 10;
 
@@ -99,8 +98,6 @@ impl Paving {
         }
 
         config.add_tree(tree2);
-
-        log_info!("Initial two-trees configuration : {}, {}", config.forest[0], config.forest[1]);
 
         config
     }

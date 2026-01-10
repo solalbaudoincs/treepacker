@@ -3,7 +3,7 @@ mod tests {
     use crate::solver::BacktrackingSolver;
     use crate::utils::{Paving, Border, PRECISION};
     use crate::prelude::*;
-    use crate::visualisation::{plot_config};
+    use crate::visualisation::plot_config;
 
     fn init_config_pattern() -> Configuration {
         let tree1 = ChristmasTree::new(0.0, 0.0, 291.50);
@@ -14,7 +14,7 @@ mod tests {
 
     #[test]
     fn remove_trees() -> Result<(), Box<dyn std::error::Error>> {
-        let nb_trees = 100;
+        let nb_trees = 180;
         let max_steps = 10;
         let step_size = 0.1;
 
@@ -26,10 +26,11 @@ mod tests {
         plot_config(&backtracking.pool.current_config_buffer, "src/tests/solver/before_remove_trees.png")?;
         println!("config before removing trees: {}", backtracking.pool.current_config_buffer);
 
-        backtracking.remove_trees(Border::Left);
+        let nb_removed = backtracking.remove_trees(Border::Left);
         plot_config(&backtracking.pool.current_config_buffer, "src/tests/solver/after_remove_trees.png")?;
         println!("config after removing trees: {}", backtracking.pool.current_config_buffer);
         assert!(backtracking.pool.current_config_buffer.forest.len() < nb_trees);
+        assert!(nb_removed == 13);
         
         Ok(())
     }

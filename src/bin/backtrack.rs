@@ -3,14 +3,23 @@ use treepacker::eval::{ScoreEvaluator};
 use treepacker::utils::{Paving, PRECISION};
 use treepacker::solver::BacktrackingSolver;
 use treepacker::visualisation::plot_config;
+use treepacker::gui::TreePackerApp;
+use treepacker::live::LiveMessage;
+use eframe::NativeOptions;
+use std::sync::mpsc;
+use std::thread;
 
 fn main() {
+    treepacker::utils::signal::install_ctrlc_handler();
+
     println!("=== Backtracking Solver ===\n");
+
+    let use_gui = std::env::var("TREEPACKER_GUI").ok().as_deref() == Some("1");
 
     // Parameters
     let nb_trees = 180;
     let max_steps = 1;
-    let optimizer_max_iter = 500;
+    let optimizer_max_iter = 200;
     let seed = 42;
     
     // Create initial pattern configuration
@@ -18,11 +27,32 @@ fn main() {
     let tree = ChristmasTree::new(0.0, 0.0, 291.50);
     let dy = 0.0629;
 
-    let pattern_config = Paving::create_initial_pattern_config(tree, dy, PRECISION);
+    let pattern_config = Paving
+        ::create_initial_pattern_config(tree, dy, PRECISION);
     
     println!("Initial pattern has {} trees", pattern_config.forest.len());
     
-    // Create solver
+    if use_gui {
+        let (tx, rx) = mpsc::channel::<LiveMessage>();
+
+        let pattern_config_for_solver = pattern_config.clone();
+        thread::spawn(move || {
+            let mut solver = BacktrackingSolver::new(max_steps, 1.0, optimizer_max_iter, seed);
+            solver.pre_allocate(nb_trees);
+            solver.set_live_sender(tx);
+            solver.solve::<ScoreEvaluator>(&pattern_config_for_solver, nb_trees);
+        });
+
+        let native_options = NativeOptions::default();
+        let _ = eframe::run_native(
+            "Tree Packer - Backtrack Live",
+            native_options,
+            Box::new(|cc| Ok(Box::new(TreePackerApp::new(cc, Some(rx))))),
+        );
+        return;
+    }
+
+    // Create solver (no GUI)
     let mut solver = BacktrackingSolver::new(max_steps, 1.0, optimizer_max_iter, seed);
     solver.pre_allocate(nb_trees);
 
