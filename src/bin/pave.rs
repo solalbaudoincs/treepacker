@@ -1,6 +1,7 @@
 use treepacker::collision_motor::christmas_tree::ChristmasTree;
 use treepacker::utils::{Paving, PRECISION};
 use treepacker::submission_io::submission::Submission;
+use treepacker::log_info;
 
 fn main() {
 
@@ -17,37 +18,37 @@ fn main() {
 
     let two_trees_config = Paving::create_initial_pattern_config(tree1, dy, PRECISION);
 
-    println!("Created two-trees configuration");
-    println!("Tree 0: {}", two_trees_config.forest[0]);
-    println!("Tree 1: {}", two_trees_config.forest[1]);
+    log_info!("Created two-trees configuration");
+    log_info!("Tree 0: {}", two_trees_config.forest[0]);
+    log_info!("Tree 1: {}", two_trees_config.forest[1]);
 
-    println!("\n=== Creating rectangles for all tree counts ===");
+    log_info!("\n=== Creating rectangles for all tree counts ===");
 
     let mut all_configs = Vec::new();
 
     // Use this two-trees config to create rectangles for all tree counts
     for nb_trees in 2..=201 {
         if nb_trees % 10 == 0 || nb_trees == 8 {
-            println!("Processing {} trees...", nb_trees);
+            log_info!("Processing {} trees...", nb_trees);
         }
         
         let mut solver = Paving::new(nb_trees, PRECISION);
         solver.pave_optimal_square(&two_trees_config);
         
         if nb_trees <= 10 || nb_trees % 10 == 0 {
-            println!("Paved configuration for {} trees.", nb_trees);
-            println!("Number of trees in config: {}", solver.pool.config_buffer.forest.len());
+            log_info!("Paved configuration for {} trees.", nb_trees);
+            log_info!("Number of trees in config: {}", solver.pool.config_buffer.forest.len());
         }
 
         all_configs.push(solver.pool.config_buffer.clone());
     }
 
     // Save all configurations to submission
-    println!("\n=== Saving submission ===");
+    log_info!("\n=== Saving submission ===");
     let mut submission = Submission::new(all_configs);
     if let Err(e) = submission.save_csv("submission.csv") {
         eprintln!("Error saving CSV: {}", e);
     } else {
-        println!("Saved result to submission.csv");
+        log_info!("Saved result to submission.csv");
     }
 }

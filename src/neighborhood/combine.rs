@@ -1,5 +1,6 @@
 use super::{Neighborhood, NeighborhoodRegistry};
 use crate::prelude::Configuration;
+use crate::log_info;
 use rand::Rng;
 
 #[derive(Clone)]
@@ -32,7 +33,7 @@ impl Neighborhood for RandomNeighborhood {
                 return;
             }
         }
-        println!("WARNING: Probabilities do not sum to 1.0, defaulting to random neighborhood.");
+        log_info!("WARNING: Probabilities do not sum to 1.0, defaulting to random neighborhood.");
         let idx = rng.random_range(0..(self.neighborhoods.len()));
         (self.neighborhoods[idx]).get_neighbor(config, rng) //
     }

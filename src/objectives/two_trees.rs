@@ -3,6 +3,7 @@ use crate::prelude::Configuration;
 use crate::prelude::ChristmasTree;
 use crate::utils::{Paving, PRECISION};
 use crate::objectives::Objective;
+use crate::log_info;
 
 #[derive(Clone)]
 pub struct TwoTreeLineObjective {
@@ -35,7 +36,7 @@ impl TwoTreeLineObjective {
 
         // 4. Get the score
         let score = E::evaluate(&mut config);
-        println!("score : {}", score);
+        log_info!("score : {}", score);
 
         score
     }
@@ -93,7 +94,7 @@ impl TwoTreeLayoutObjective {
 
         let score = E::evaluate(&mut rectangle_config);
 
-        println!("score : {}", score);
+        log_info!("score : {}", score);
 
         score
     }

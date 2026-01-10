@@ -7,3 +7,4 @@ submissions_cache
 submission_cache.pkl
 .venv
 *.csv
+*.png

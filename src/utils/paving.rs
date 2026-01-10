@@ -1,5 +1,6 @@
 // This module take a regulare configuration with two trees and paves a rectangle with them
 use crate::prelude::{ChristmasTree, Configuration, TREE_RADIUS};
+use crate::log_info;
 
 pub const PRECISION: usize = 10;
 
@@ -99,7 +100,7 @@ impl Paving {
 
         config.add_tree(tree2);
 
-        println!("Initial two-trees configuration : {}, {}", config.forest[0], config.forest[1]);
+        log_info!("Initial two-trees configuration : {}, {}", config.forest[0], config.forest[1]);
 
         config
     }
@@ -175,6 +176,7 @@ impl Paving {
         (best_cols, best_rows)
     }
 
+
     fn complete_config(
         &mut self,
         nb_cols: usize,
@@ -189,23 +191,28 @@ impl Paving {
         match border {
             Border::Bottom => {
                 
-                let dy = Self::_compute_dy(pattern_config, pattern_config, precision);
+                let dy = Self::squeeze(pattern_config, pattern_config, false, true, precision);
                 Self::build_column(nb_rows, dy, pattern_config, &mut self.pool.tree_buffer);
                 
                 let col_config = Configuration::new(self.pool.tree_buffer.clone());
-                let dx = Self::_compute_dx(config, &col_config, precision);
-                
-                // Calculate vertical offset to place below existing config
-                let (_, _, _, config_max_y) = config.bounding_box();
-                let (_, col_min_y, _, _) = col_config.bounding_box();
-                let dy_offset = config_max_y - col_min_y + Self::_compute_dy(config, &col_config, precision);
+                // Align X: Squeeze from Right (Standard)
+                let dx_offset = Self::squeeze(config, &col_config, true, false, precision);
+
+                // Align Y: Squeeze from Bottom (Move Up)
+                // Note: col_config is moved locally by dy_offset in Y-axis logic but
+                // squeeze returns total shift from original pos.
+                // However, squeeze logic applies shift to CLONE.
+                // So result is absolute shift to apply to col_config.
+                let dy_offset = Self::squeeze(config, &col_config, false, true, precision);
                 
                 // Stack columns horizontally
-                let dx_internal = Self::_compute_dx(&col_config, &col_config, precision);
+                // Internal dx: Squeeze col against col from Right
+                let dx_internal = Self::squeeze(&col_config, &col_config, true, false, precision);
+                
                 for i in 0..nb_cols {
                     for tree in self.pool.tree_buffer.iter() {
                         let mut new_tree = tree.clone();
-                        new_tree.center_x += dx + dx_internal * i as f64;
+                        new_tree.center_x += dx_offset + dx_internal * i as f64;
                         new_tree.center_y += dy_offset;
                         config.forest.push(new_tree);
                     }
@@ -213,23 +220,19 @@ impl Paving {
             }
             Border::Top => {
                 
-                let dy = Self::_compute_dy(pattern_config, pattern_config, precision);
+                let dy = Self::squeeze(pattern_config, pattern_config, false, false, precision);
                 Self::build_column(nb_rows, dy, pattern_config, &mut self.pool.tree_buffer);
                 
                 let col_config = Configuration::new(self.pool.tree_buffer.clone());
-                let dx = Self::_compute_dx(config, &col_config, precision);
+                let dx_offset = Self::squeeze(config, &col_config, true, false, precision); // Align X (Right Squeeze)
+                let dy_offset = Self::squeeze(config, &col_config, false, false, precision); // Align Y (Top Squeeze / Move Down)
                 
-                // Calculate vertical offset to place above existing config
-                let (_, config_min_y, _, _) = config.bounding_box();
-                let (_, _, _, col_max_y) = col_config.bounding_box();
-                let dy_offset = config_min_y - col_max_y - Self::_compute_dy(&col_config, config, precision);
-                
-                // Stack columns horizontally
-                let dx_internal = Self::_compute_dx(&col_config, &col_config, precision);
+                let dx_internal = Self::squeeze(&col_config, &col_config, true, false, precision);
+
                 for i in 0..nb_cols {
                     for tree in self.pool.tree_buffer.iter() {
                         let mut new_tree = tree.clone();
-                        new_tree.center_x += dx + dx_internal * i as f64;
+                        new_tree.center_x += dx_offset + dx_internal * i as f64;
                         new_tree.center_y += dy_offset;
                         config.forest.push(new_tree);
                     }
@@ -237,48 +240,40 @@ impl Paving {
             }
             Border::Right => {
                 
-                let dx = Self::_compute_dx(pattern_config, pattern_config, precision);
+                let dx = Self::squeeze(pattern_config, pattern_config, true, false, precision);
                 Self::build_row(nb_cols, dx, pattern_config, &mut self.pool.tree_buffer);
                 
                 let row_config = Configuration::new(self.pool.tree_buffer.clone());
-                let dy = Self::_compute_dy(config, &row_config, precision);
+                let dy_offset = Self::squeeze(config, &row_config, false, false, precision); // Align Y (Top Squeeze / Move Down)
+                let dx_offset = Self::squeeze(config, &row_config, true, false, precision); // Align X (Right Squeeze / Move Left)
                 
-                // Calculate horizontal offset to place to the right of existing config
-                let (_, _, config_max_x, _) = config.bounding_box();
-                let (row_min_x, _, _, _) = row_config.bounding_box();
-                let dx_offset = config_max_x - row_min_x + Self::_compute_dx(config, &row_config, precision);
-                
-                // Stack rows vertically
-                let dy_internal = Self::_compute_dy(&row_config, &row_config, precision);
+                let dy_internal = Self::squeeze(&row_config, &row_config, false, false, precision);
+
                 for i in 0..nb_rows {
                     for tree in self.pool.tree_buffer.iter() {
                         let mut new_tree = tree.clone();
                         new_tree.center_x += dx_offset;
-                        new_tree.center_y += dy + dy_internal * i as f64;
+                        new_tree.center_y += dy_offset + dy_internal * i as f64;
                         config.forest.push(new_tree);
                     }
                 }
             }
             Border::Left => {
                 
-                let dx = Self::_compute_dx(pattern_config, pattern_config, precision);
+                let dx = Self::squeeze(pattern_config, pattern_config, true, true, precision);
                 Self::build_row(nb_cols, dx, pattern_config, &mut self.pool.tree_buffer);
                 
                 let row_config = Configuration::new(self.pool.tree_buffer.clone());
-                let dy = Self::_compute_dy(config, &row_config, precision);
+                let dy_offset = Self::squeeze(config, &row_config, false, false, precision); // Align Y (Top Squeeze / Move Down)
+                let dx_offset = Self::squeeze(config, &row_config, true, true, precision); // Align X (Left Squeeze / Move Right)
                 
-                // Calculate horizontal offset to place to the left of existing config
-                let (config_min_x, _, _, _) = config.bounding_box();
-                let (_, _, row_max_x, _) = row_config.bounding_box();
-                let dx_offset = config_min_x - row_max_x - Self::_compute_dx(&row_config, config, precision);
-                
-                // Stack rows vertically
-                let dy_internal = Self::_compute_dy(&row_config, &row_config, precision);
+                let dy_internal = Self::squeeze(&row_config, &row_config, false, false, precision); // Stack Down
+
                 for i in 0..nb_rows {
                     for tree in self.pool.tree_buffer.iter() {
                         let mut new_tree = tree.clone();
                         new_tree.center_x += dx_offset;
-                        new_tree.center_y += dy + dy_internal * i as f64;
+                        new_tree.center_y += dy_offset + dy_internal * i as f64;
                         config.forest.push(new_tree);
                     }
                 }
@@ -491,7 +486,7 @@ impl Paving {
         row_config.clear();
         config.clear();
 
-        let dx = Self::_compute_dx(pattern_config, pattern_config, precision);        
+        let dx = Self::squeeze(pattern_config, pattern_config, true, false, precision); // Right Squeeze
         Self::build_row(nb_cols, dx, pattern_config, row_config);
 
         // Add the row to the configuration
@@ -499,7 +494,15 @@ impl Paving {
         config.rebuild_rtree();
 
         // At this point, config contains one row of trees
-        let dy = Self::_compute_dy(config, config, precision);
+        let dy = Self::squeeze(config, config, false, false, precision); // Top Squeeze (Stack Up or Down?) 
+        // Original _compute_dy was Top Squeeze (Start+, Move-). Returned +spacing.
+        // build_column/row used +spacing.
+        // So Stacks Up/Right.
+        // My squeeze returns +spacing for Right/Up squeezes (Wait, squeeze returns SIGNED shift).
+        // Right Squeeze (Move Left/-) -> Starts at +100. Ends at +10. Returns +10.
+        // So `dx` is +10. `build_row` adds dx*i. So stacks Right. Correct.
+        // Top Squeeze (Move Down/-) -> Starts at +100. Ends at +10. Returns +10.
+        // dy is +10. Stacks Up. Correct.
 
         // Now stack the rows, skipping the first row already added
         for i in 1..nb_rows {
@@ -524,84 +527,77 @@ impl Paving {
     /// # Returns
     ///
     /// * `dx` - The horizontal displacement to avoid collision
-    fn _compute_dx(base_config: &Configuration, new_config: &Configuration, precision: usize) -> f64 {
-        let (pattern_min_x, _, pattern_max_x, _) = new_config.bounding_box();
-        let pattern_width = pattern_max_x - pattern_min_x;
+    fn squeeze(
+        base_config: &Configuration,
+        moving_config: &Configuration,
+        axis_x: bool, // true: X, false: Y
+        direction: bool, // true: Move towards +Inf (Right/Up), false: Move towards -Inf (Left/Down)
+        precision: usize
+    ) -> f64 {
+        let (base_min_x, base_min_y, base_max_x, base_max_y) = base_config.bounding_box();
+        let (mov_min_x, mov_min_y, mov_max_x, mov_max_y) = moving_config.bounding_box();
 
-        let mut candidates = new_config.forest.clone();
-        // Initial placement: Avoid touching trees
-        // Start with pattern_width + some margin
-        let mut spacing = pattern_width + TREE_RADIUS * 3.0;
+        let margin = TREE_RADIUS * 3.0;
+        
+        let mut shift = if axis_x {
+            if direction { // Move Right (Approach from Left)
+                // Start Left: base_min - mov_max - margin
+                base_min_x - mov_max_x - margin
+            } else { // Move Left (Approach from Right)
+                // Start Right: base_max - mov_min + margin
+                base_max_x - mov_min_x + margin
+            }
+        } else {
+             if direction { // Move Up (Approach from Bottom)
+                // Start Bottom: base_min - mov_max - margin
+                base_min_y - mov_max_y - margin
+             } else { // Move Down (Approach from Top)
+                // Start Top: base_max - mov_min + margin
+                base_max_y - mov_min_y + margin
+             }
+        };
 
+        let mut candidates = moving_config.forest.clone();
+        // Apply initial shift
         for tree in &mut candidates {
-            tree.center_x += spacing;
+            if axis_x { tree.center_x += shift; } else { tree.center_y += shift; }
         }
 
-        // Squeeze logic
         let mut step = 0.5;
         for _ in 0..precision {
             loop {
+                // Try moving in direction
+                let move_by = if direction { step } else { -step };
+                
                 for tree in &mut candidates {
-                    tree.center_x -= step;
+                    if axis_x { tree.center_x += move_by; } else { tree.center_y += move_by; }
                 }
-                if !base_config.has_collision_with_trees(&candidates) {
-                    spacing -= step;
-                } else {
-                    // Return to the previous position
+
+                // If collision, back off and break
+                if base_config.has_collision_with_trees(&candidates) {
+                    let back_off = if direction { -step } else { step };
                     for tree in &mut candidates {
-                        tree.center_x += step;
+                        if axis_x { tree.center_x += back_off; } else { tree.center_y += back_off; }
                     }
                     break;
+                }
+                
+                // No collision, keep shift updated
+                shift += move_by;
+
+                // Safety break for disjoint configs
+                // If we pass the object completely, stop?
+                // For "Move Left": if max_x < base_min_x
+                if axis_x {
+                     if !direction && candidates[0].center_x + TREE_RADIUS * 2.0 < base_min_x { break; }
+                     if direction && candidates[0].center_x - TREE_RADIUS * 2.0 > base_max_x { break; }
+                } else {
+                     if !direction && candidates[0].center_y + TREE_RADIUS * 2.0 < base_min_y { break; }
+                     if direction && candidates[0].center_y - TREE_RADIUS * 2.0 > base_max_y { break; }
                 }
             }
             step /= 10.0;
         }
-        spacing
-    }
-
-    /// Computes the vertical displacement between two configurations
-    ///
-    /// # Arguments
-    /// * `config1` - The first (existing) configuration
-    /// * `config2` - The second configuration to place below config1
-    /// * `precision` - The power of 10 to use for the precision of the displacement
-    /// 
-    /// # Returns
-    /// * `dy` - The vertical displacement to avoid collision
-    fn _compute_dy(base_config: &Configuration, new_config: &Configuration, precision: usize) -> f64 {
-        let (_, pattern_min_y, _, pattern_max_y) = new_config.bounding_box();
-        let pattern_height = pattern_max_y - pattern_min_y;
-
-        let mut candidates = new_config.forest.clone();
-        // Initial placement: Avoid touching trees
-        // Start with pattern_height + some margin
-        let mut spacing = pattern_height + TREE_RADIUS * 3.0;
-
-        for tree in &mut candidates {
-            tree.center_y += spacing;
-        }
-
-        // Squeeze logic
-        let mut step = 0.5;
-        for _ in 0..precision {
-            loop {
-                for tree in &mut candidates {
-                    tree.center_y -= step;
-                }
-
-                if !base_config.has_collision_with_trees(&candidates) {
-                    spacing -= step;
-                } else {
-                    // Return to the previous position
-                    for tree in &mut candidates {
-                        tree.center_y += step;
-                    }
-                    break;
-                }
-            }
-            step /= 10.0;
-        }
-
-        spacing
+        shift
     }
 }

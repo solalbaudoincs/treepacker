@@ -1,5 +1,6 @@
 use egobox_ego::EgorBuilder;
 use ndarray::{Array2, ArrayView2};
+use crate::log_info;
 
 use crate::optimizers::{Optimizer, ImprovementOptimizer};
 use crate::objectives::{ImprovementObjective, Objective};
@@ -85,8 +86,8 @@ impl<Obj: Objective<Vec<f64>> + Clone> Optimizer for BayesianOptimizer<Obj> {
             .run()
             .expect("Egor optimization");
 
-        println!("Best position: {:?}", result.x_opt);
-        println!("Best value: {:?}", result.y_opt);
+        log_info!("Best position: {:?}", result.x_opt);
+        log_info!("Best value: {:?}", result.y_opt);
 
         let result_x = result.x_opt.to_vec();
         let result_y = result.y_opt[0];

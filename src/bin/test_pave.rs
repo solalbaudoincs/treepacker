@@ -1,16 +1,21 @@
 use treepacker::prelude::{ChristmasTree};
 use treepacker::utils::Paving;
+use treepacker::visualisation::plot_config;
 
 fn main() {
     let precision = 6;
-    let tree0 = ChristmasTree::new(0.0, 0.0, 0.0);
-    let two_trees_config = Paving::create_initial_pattern_config(tree0, 0.0, precision);
+    let tree0 = ChristmasTree::new(0.0, 0.0, 154.945);
+    let two_trees_config = Paving::create_initial_pattern_config(tree0, -0.700, precision);
 
     println!("=== Two trees config ===");
     println!("Tree 0: {}", two_trees_config.forest[0]);
     println!("Tree 1: {}", two_trees_config.forest[1]);
     println!("Has collision: {}", two_trees_config.has_any_collision());
     println!("Bounding box: {:?}", two_trees_config.bounding_box());
+    
+    if let Err(e) = plot_config(&two_trees_config, "test_pave_two_trees.png") {
+        eprintln!("Error plotting two trees config: {}", e);
+    }
 
     // Test with 8 trees (2x2 grid)
     let mut solver = Paving::new(100, precision);
@@ -20,6 +25,10 @@ fn main() {
     println!("Number of trees: {}", solver.pool.config_buffer.forest.len());
     println!("Has collision: {}", solver.pool.config_buffer.has_any_collision());
     println!("Bounding box: {:?}", solver.pool.config_buffer.bounding_box());
+
+    if let Err(e) = plot_config(&solver.pool.config_buffer, "test_pave_grid.png") {
+        eprintln!("Error plotting grid config: {}", e);
+    }
 
     // Print all tree positions
     for (i, tree) in solver.pool.config_buffer.forest.iter().enumerate() {

@@ -5,3 +5,5 @@ mod insertion;
 pub use insertion::{
     InsertionStrategy, PatternSize, OptimizerInsertionStrategy
 };
+
+pub mod logger;

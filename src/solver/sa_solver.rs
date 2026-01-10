@@ -11,6 +11,7 @@ use crate::heuristics::{Heuristic, SimulatedAnnealing};
 use crate::init::Initializer;
 use crate::neighborhood::Neighborhood;
 use crate::prelude::Configuration;
+use crate::log_info;
 
 use super::Solver;
 
@@ -22,7 +23,7 @@ impl<N: Neighborhood + Send + Sync, I: Initializer> Solver<N, I>
     for SimulatedAnnealingSolver
 {
     fn solve<E: Evaluator>(&mut self, neighborhood: N) -> Vec<Configuration> {
-        println!("Starting Simulated Annealing Solver...");
+        log_info!("Starting Simulated Annealing Solver...");
         let iterations = (1..201).collect::<Vec<_>>();
         let pb = ProgressBar::new(iterations.len() as u64);
         pb.set_style(

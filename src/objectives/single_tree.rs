@@ -3,6 +3,7 @@ use crate::prelude::Configuration;
 use crate::prelude::ChristmasTree;
 use crate::utils::Paving;
 use crate::objectives::Objective;
+use crate::log_info;
 
 #[derive(Clone)]
 pub struct SingleTreeLineObjective {
@@ -37,7 +38,7 @@ impl SingleTreeLineObjective {
 
         // 4. Get the score
         let score = E::evaluate(&mut config);
-        println!("score : {}", score);
+        log_info!("score : {}", score);
 
         score
     }

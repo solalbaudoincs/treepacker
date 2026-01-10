@@ -7,6 +7,7 @@ use treepacker::neighborhood::{
 use treepacker::solver::{SimulatedAnnealingSolver, Solver};
 
 use treepacker::prelude::Submission;
+use treepacker::log_info;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut solver = SimulatedAnnealingSolver {
@@ -44,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let score = ScoreEvaluator::evaluate(config);
         total_score += score;
     }
-    println!("Total Score: {}", total_score);
+    log_info!("Total Score: {}", total_score);
     let mut submission = Submission::new(configurations);
     submission.save_csv("submission.csv")?;
     Ok(())

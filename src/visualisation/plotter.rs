@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::log_info;
 use plotters::prelude::*;
 
 pub fn plot_trees(trees: &[ChristmasTree], output_path: &str) -> Result<(), Box<dyn std::error::Error>> {
@@ -68,7 +69,7 @@ pub fn plot_trees(trees: &[ChristmasTree], output_path: &str) -> Result<(), Box<
 
     root.present()?;
 
-    println!("Plot saved to {} (side: {:.4})", output_path, side);
+    log_info!("Plot saved to {} (side: {:.4})", output_path, side);
 
     Ok(())
 }
@@ -127,7 +128,7 @@ pub fn plot_config(config: &Configuration, output_path: &str) -> Result<(), Box<
 
     let nb_trees = config.forest.len();
     let score = (side * side) / nb_trees as f64;
-    println!("Plot saved to {} ({} trees, side: {:.4}, score: {:.4})", 
+    log_info!("Plot saved to {} ({} trees, side: {:.4}, score: {:.4})", 
              output_path, nb_trees, side, score);
 
     Ok(())

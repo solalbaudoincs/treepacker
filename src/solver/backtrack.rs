@@ -1,3 +1,4 @@
+use crate::log_info;
 use crate::eval::{Evaluator};
 use crate::objectives::{ImprovementObjective, OneTreePavingOptimalSplit, TwoTreePavingOptimalSplit};
 use crate::optimizers::BayesianOptimizer;
@@ -169,7 +170,7 @@ impl BacktrackingSolver {
             },
         };
 
-        println!("Target rectangle dimensions: {:?}", rectangle_dimensions);
+        log_info!("Target rectangle dimensions: {:?}", rectangle_dimensions);
 
         // Init buffers with current state
         self.pool.buffer_size1.clone_from(&self.pool.current_config_buffer);
@@ -177,7 +178,7 @@ impl BacktrackingSolver {
 
         // Strategy 2
         {
-            println!("Trying insertion strategy with PatternSize::Size2");
+            log_info!("Trying insertion strategy with PatternSize::Size2");
             let mut objective = TwoTreePavingOptimalSplit
                 ::pre_allocate(self.pool.buffer_size2.forest.len() + nb_trees_to_add);
             objective.set_base_configuration(&self.pool.buffer_size2);
@@ -191,12 +192,12 @@ impl BacktrackingSolver {
                 ranges,
                 PatternSize::Size2,
             );
-            println!("Using insertion strategy: {}", strategy.name());
+            log_info!("Using insertion strategy: {}", strategy.name());
             strategy.insert::<E>(&mut self.pool.buffer_size2, nb_trees_to_add, border, PatternSize::Size2);
         }
         // Strategy 1
         {
-            println!("Trying insertion strategy with PatternSize::Size1");
+            log_info!("Trying insertion strategy with PatternSize::Size1");
             let mut objective = OneTreePavingOptimalSplit
                 ::pre_allocate(self.pool.buffer_size1.forest.len() + nb_trees_to_add);
             objective.set_base_configuration(&self.pool.buffer_size1);
@@ -210,7 +211,7 @@ impl BacktrackingSolver {
                 ranges,
                 PatternSize::Size1,
             );
-            println!("Using insertion strategy: {}", strategy.name());
+            log_info!("Using insertion strategy: {}", strategy.name());
             strategy.insert::<E>(&mut self.pool.buffer_size1, nb_trees_to_add, border, PatternSize::Size1);
         }
 
@@ -218,7 +219,7 @@ impl BacktrackingSolver {
         let score1 = E::evaluate(&self.pool.buffer_size1);
         let score2 = E::evaluate(&self.pool.buffer_size2);
 
-        println!("Score1: {}, Score2: {}", score1, score2);
+        log_info!("Score1: {}, Score2: {}", score1, score2);
 
         let best_buffer = if score1 < score2 {
             &self.pool.buffer_size1
@@ -230,10 +231,10 @@ impl BacktrackingSolver {
         let best_global_score = E::evaluate(&self.pool.best_config_buffer);
 
         if best_score_strategies < best_global_score {
-            println!("Configuration improved: {} < {}", best_score_strategies, best_global_score);
+            log_info!("Configuration improved: {} < {}", best_score_strategies, best_global_score);
             self.pool.best_config_buffer.clone_from(best_buffer);
         } else {
-            println!("Configuration did not improve");
+            log_info!("Configuration did not improve");
         }
         
         // Reset current configuration to the best one found so far (revert if no improvement)
@@ -250,8 +251,8 @@ impl BacktrackingSolver {
         self.initialize(init_config_pattern, nb_trees, PRECISION);
 
         let initial_score = E::evaluate(&self.pool.best_config_buffer);
-        println!("Initial score: {:.6}", initial_score);
-        println!("Initial configuration has {} trees", self.pool.current_config_buffer.forest.len());
+        log_info!("Initial score: {:.6}", initial_score);
+        log_info!("Initial configuration has {} trees", self.pool.current_config_buffer.forest.len());
 
         for _ in 0..self.max_steps {
             self.backtrack::<E>();

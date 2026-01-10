@@ -4,6 +4,7 @@ use crate::prelude::ChristmasTree;
 use crate::utils::{Paving, PRECISION, Border};
 use crate::objectives::{Objective};
 use crate::objectives::ImprovementObjective;
+use crate::log_info;
 
 #[derive(Clone)]
 pub struct TwoTreePavingOptimalSplit {
@@ -69,9 +70,6 @@ impl TwoTreePavingOptimalSplit {
         self.opposite_config_buffer.clone_from(&self.base_config);
 
         paving.pave_optimal_split(nb_patterns, &pattern_config, &mut self.config_buffer, border);
-        
-        // Note: The original code used `&config` (the potential full result?) in the second call. 
-        // Assuming it meant same pattern_config for now as logic suggests symmetry testing.
         paving.pave_optimal_split(nb_patterns, &pattern_config, &mut self.opposite_config_buffer, border.opposite());
 
         let score1 = E::evaluate(&self.config_buffer);
@@ -79,10 +77,10 @@ impl TwoTreePavingOptimalSplit {
 
         // We return the best score found
         if score1 < score2 {
-            println!("score : {}", score1);
+            log_info!("score : {}", score1);
             score1
         } else {
-            println!("score : {}", score2);
+            log_info!("score : {}", score2);
             score2
         }
     }
@@ -168,10 +166,10 @@ impl OneTreePavingOptimalSplit {
         let score2 = E::evaluate(&self.opposite_config_buffer);
 
         if score1 < score2 {
-            println!("score : {}", score1);
+            log_info!("score : {}", score1);
             score1
         } else {
-             println!("score : {}", score2);
+             log_info!("score : {}", score2);
             score2
         }
     }
