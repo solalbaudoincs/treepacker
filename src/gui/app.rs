@@ -1,12 +1,12 @@
 use eframe::egui;
 use egui_plot::{Line, Plot, PlotPoints, Polygon};
 use std::sync::mpsc::Receiver;
-use crate::collision_motor::configuration::Configuration;
+use crate::collision_motor::christmas_tree::TreeWrapper;
 use crate::live::LiveMessage;
 
 pub struct TreePackerApp {
-    best_config: Option<Configuration>,
-    current_config: Option<Configuration>,
+    best_config: Option<Vec<TreeWrapper>>,
+    current_config: Option<Vec<TreeWrapper>>,
     scores: Vec<[f64; 2]>,
     receiver: Option<Receiver<LiveMessage>>,
     logs: Vec<String>,
@@ -66,8 +66,8 @@ impl eframe::App for TreePackerApp {
             ui.heading("Tree Packer GUI");
             ui.separator();
 
-            let best_trees = self.best_config.as_ref().map(|c| c.forest.len()).unwrap_or(0);
-            let current_trees = self.current_config.as_ref().map(|c| c.forest.len()).unwrap_or(0);
+            let best_trees = self.best_config.as_ref().map(|c| c.len()).unwrap_or(0);
+            let current_trees = self.current_config.as_ref().map(|c| c.len()).unwrap_or(0);
             ui.label(format!("Best trees: {}", best_trees));
             ui.label(format!("Current trees: {}", current_trees));
             ui.label(format!("Best score (latest): {:.4}", self.scores.last().map(|p| p[1]).unwrap_or(0.0)));
@@ -112,11 +112,11 @@ impl eframe::App for TreePackerApp {
                 .show(ui, |plot_ui| {
                     if self.show_current {
                         if let Some(config) = &self.current_config {
-                            for (i, tree) in config.forest.iter().enumerate() {
-                                let pts: Vec<[f64; 2]> = tree
-                                    .get_points()
-                                    .iter()
-                                    .map(|(x, y)| [*x, *y])
+                            for (i, wrapper) in config.iter().enumerate() {
+                                let pts: Vec<[f64; 2]> = wrapper.polygon
+                                    .exterior()
+                                    .points()
+                                    .map(|p| [p.x(), p.y()])
                                     .collect();
 
                                 plot_ui.polygon(
@@ -133,11 +133,11 @@ impl eframe::App for TreePackerApp {
 
                     if self.show_best {
                         if let Some(config) = &self.best_config {
-                            for (i, tree) in config.forest.iter().enumerate() {
-                                let pts: Vec<[f64; 2]> = tree
-                                    .get_points()
-                                    .iter()
-                                    .map(|(x, y)| [*x, *y])
+                            for (i, wrapper) in config.iter().enumerate() {
+                                let pts: Vec<[f64; 2]> = wrapper.polygon
+                                    .exterior()
+                                    .points()
+                                    .map(|p| [p.x(), p.y()])
                                     .collect();
 
                                 plot_ui.polygon(
@@ -149,19 +149,47 @@ impl eframe::App for TreePackerApp {
                                     .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(0, 120, 0))),
                                 );
                             }
+            
+                            // Recalcul bounding box from wrappers
+                            let mut min_x = f64::INFINITY;
+                            let mut min_y = f64::INFINITY;
+                            let mut max_x = f64::NEG_INFINITY;
+                            let mut max_y = f64::NEG_INFINITY;
 
-                            let (min_x, min_y, max_x, max_y) = config.bounding_box();
-                            let bbox_pts = vec![
-                                [min_x, min_y],
-                                [max_x, min_y],
-                                [max_x, max_y],
-                                [min_x, max_y],
-                                [min_x, min_y],
-                            ];
-                            plot_ui.line(
-                                Line::new("bbox", PlotPoints::new(bbox_pts))
-                                    .color(egui::Color32::RED),
-                            );
+                            for wrapper in config.iter() {
+                                let envelope = wrapper.envelope;
+                                min_x = min_x.min(envelope.lower()[0]);
+                                min_y = min_y.min(envelope.lower()[1]);
+                                max_x = max_x.max(envelope.upper()[0]);
+                                max_y = max_y.max(envelope.upper()[1]);
+                            }
+
+                            if min_x != f64::INFINITY {
+                                // Calculate the square containing the rectangle
+                                let width = max_x - min_x;
+                                let height = max_y - min_y;
+                                let max_dim = width.max(height);
+                                let center_x = (min_x + max_x) / 2.0;
+                                let center_y = (min_y + max_y) / 2.0;
+                                let half_side = max_dim / 2.0;
+                                
+                                let sq_min_x = center_x - half_side;
+                                let sq_max_x = center_x + half_side;
+                                let sq_min_y = center_y - half_side;
+                                let sq_max_y = center_y + half_side;
+
+                                let bbox_pts = vec![
+                                    [sq_min_x, sq_min_y],
+                                    [sq_max_x, sq_min_y],
+                                    [sq_max_x, sq_max_y],
+                                    [sq_min_x, sq_max_y],
+                                    [sq_min_x, sq_min_y],
+                                ];
+                                plot_ui.line(
+                                    Line::new("bbox", PlotPoints::new(bbox_pts))
+                                        .color(egui::Color32::RED),
+                                );
+                            }
                         }
                     }
                 });

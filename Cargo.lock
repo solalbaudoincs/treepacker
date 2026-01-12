@@ -4528,6 +4528,7 @@ dependencies = [
  "ctrlc",
  "eframe",
  "egobox-ego",
+ "egui",
  "egui_plot",
  "geo",
  "indicatif",

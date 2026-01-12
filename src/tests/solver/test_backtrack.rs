@@ -20,7 +20,7 @@ mod tests {
 
         let config_pattern = init_config_pattern();
         let mut backtracking = BacktrackingSolver
-            ::new(max_steps, step_size, 50, 42);
+            ::new(nb_trees, max_steps, step_size, 50, 42);
 
         backtracking.initialize(&config_pattern, nb_trees, PRECISION);
         plot_config(&backtracking.pool.current_config_buffer, "src/tests/solver/before_remove_trees.png")?;

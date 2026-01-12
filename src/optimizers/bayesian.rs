@@ -119,4 +119,7 @@ where
     fn set_base_configuration(&mut self, config: &Configuration) {
         self.objective.set_base_configuration(config);
     }
+    fn get_border(&self) -> crate::utils::Border {
+        self.objective.get_border()
+    }
 }

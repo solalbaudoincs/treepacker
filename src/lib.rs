@@ -16,6 +16,7 @@ pub mod utils;
 pub mod visualisation;
 pub mod optimizers;
 pub mod live;
+#[cfg(feature = "gui")]
 pub mod gui;
 #[cfg(test)]
 pub mod tests;

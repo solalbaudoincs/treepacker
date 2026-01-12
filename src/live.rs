@@ -1,9 +1,9 @@
-use crate::prelude::Configuration;
+use crate::prelude::TreeWrapper;
 
 #[derive(Clone)]
 pub enum LiveMessage {
-    BestConfig(Configuration),
-    CurrentConfig(Configuration),
+    BestConfig(Vec<TreeWrapper>),
+    CurrentConfig(Vec<TreeWrapper>),
     // (iteration, score)
     UpdateScore(f64, f64),
     Log(String),

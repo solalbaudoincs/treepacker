@@ -1,8 +1,9 @@
 use crate::prelude::{ChristmasTree, Configuration};
-use crate::utils::{Paving, Border, PRECISION};
-use crate::optimizers::{Optimizer};
+use crate::utils::{Paving, PRECISION};
+use crate::optimizers::{ImprovementOptimizer, Optimizer};
 use crate::eval::Evaluator;
 
+#[derive(Debug, Clone, Copy)]
 pub enum PatternSize {
     Size1,
     Size2,
@@ -17,7 +18,6 @@ pub trait InsertionStrategy {
         &mut self, 
         base_config: &mut Configuration, 
         nb_trees_to_add: usize, 
-        border: Border,
         pattern_size: PatternSize,
     );
 
@@ -54,17 +54,18 @@ impl<O> OptimizerInsertionStrategy<O>{
 
 impl<O> InsertionStrategy for OptimizerInsertionStrategy<O> 
 where
-    O: Optimizer,
+    O: Optimizer + ImprovementOptimizer,
     {
     fn insert<E: Evaluator>(
         &mut self, 
         base_config: &mut Configuration, 
         nb_trees_to_add: usize, 
-        border: Border, 
         pattern_size: PatternSize,
     ) {
         let (best_params, _best_score) = self.optimizer.optimize::<E>(&self.ranges[..]);
-        let pattern_config ;
+        let border = self.optimizer.get_border();
+
+        let pattern_config;
         let nb_patterns_to_add;
         match pattern_size {
             PatternSize::Size1 => {
@@ -81,8 +82,8 @@ where
                 if best_params.len() != 2 {
                     panic!("Expected 2 parameters for Size2 pattern, got {}", best_params.len());
                 }
-                let dy = best_params[0];
-                let angle = best_params[1];
+                let angle = best_params[0];
+                let dy = best_params[1];
                 let tree = ChristmasTree::new(0.0, 0.0, angle);
                 pattern_config = Paving::create_initial_pattern_config(tree, dy, PRECISION);
                 nb_patterns_to_add = nb_trees_to_add / 2 + 1 * (nb_trees_to_add % 2);

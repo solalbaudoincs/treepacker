@@ -6,7 +6,7 @@ pub use simplex::SimplexOptimizer;
 
 use crate::eval::Evaluator;
 use crate::prelude::{Configuration};
-
+use crate::utils::Border;
 
 pub trait Optimizer {
     // An optimizer takes a parameter space and an objective, and returns the best parameters found
@@ -21,4 +21,5 @@ pub trait Optimizer {
 pub trait ImprovementOptimizer {
     fn set_nb_trees_to_add(&mut self, nb: usize);
     fn set_base_configuration(&mut self, config: &Configuration);
+    fn get_border(&self) -> Border;
 }
