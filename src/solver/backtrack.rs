@@ -1,7 +1,7 @@
 use crate::log_info;
 use crate::eval::{Evaluator};
 use crate::objectives::{ImprovementObjective, PavingOptimalSplit};
-use crate::optimizers::BayesianOptimizer;
+use crate::optimizers::CmaesOptimizer;
 use crate::prelude::Configuration;
 use crate::utils::{Border, PRECISION, PatternSize, Paving};
 use crate::utils::{OptimizerInsertionStrategy, InsertionStrategy};
@@ -205,42 +205,42 @@ impl BacktrackingSolver {
         // Strategy 2
         {
             let mut objective = PavingOptimalSplit
-                ::pre_allocate(
-                    self.pool.buffer_size2.forest.len() + nb_trees_to_add, 
+                ::new( 
                     PatternSize::Size2,
                     border, 
+                    self.nb_trees
                 );
             objective.set_base_configuration(&self.pool.buffer_size2);
             objective.set_nb_trees_to_add(nb_trees_to_add);
 
-            let optimizer = BayesianOptimizer
-                ::new(self.optimizer_max_iterations, self.seed, objective.clone());
+            let optimizer = CmaesOptimizer::new(objective.clone(), self.optimizer_max_iterations);
             let ranges = vec![(0.0, 360.0), (-0.7, 0.7)];
             let mut strategy = OptimizerInsertionStrategy::new(
                 optimizer,
                 ranges,
                 PatternSize::Size2,
+                self.nb_trees
             );
             strategy.insert::<E>(&mut self.pool.buffer_size2, nb_trees_to_add, PatternSize::Size2);
         }
         // Strategy 1
         {
             let mut objective = PavingOptimalSplit
-                ::pre_allocate(
-                    self.pool.buffer_size1.forest.len() + nb_trees_to_add,
+                ::new(
                     PatternSize::Size1,
                     border, 
+                    self.nb_trees
                 );
             objective.set_base_configuration(&self.pool.buffer_size1);
             objective.set_nb_trees_to_add(nb_trees_to_add);
 
-            let optimizer = BayesianOptimizer
-                ::new(self.optimizer_max_iterations, self.seed, objective.clone());
+            let optimizer = CmaesOptimizer::new(objective.clone(), self.optimizer_max_iterations);
             let ranges = vec![(0.0, 360.0)];
             let mut strategy = OptimizerInsertionStrategy::new(
                 optimizer,
                 ranges,
                 PatternSize::Size1,
+                self.nb_trees
             );
             strategy.insert::<E>(&mut self.pool.buffer_size1, nb_trees_to_add, PatternSize::Size1);
         }

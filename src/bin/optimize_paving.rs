@@ -1,6 +1,6 @@
 use treepacker::collision_motor::christmas_tree::ChristmasTree;
 use treepacker::eval::AreaEvaluator;
-use treepacker::optimizers::{BayesianOptimizer, Optimizer};
+use treepacker::optimizers::{CmaesOptimizer, Optimizer};
 use treepacker::utils::{PRECISION, Paving};
 use treepacker::objectives::TwoTreeLayoutObjective;
 use treepacker::submission_io::submission::Submission;
@@ -18,14 +18,14 @@ fn main() {
     let nb_trees_ref = 100;
     let rectangle_dimensions = (3, 3);
     // let line_dimensions = 25;
-    log_info!("=== Running Bayesian Optimization for {} trees ===", nb_trees_ref);
+    log_info!("=== Running CMA-ES Optimization for {} trees ===", nb_trees_ref);
     
     let objective = TwoTreeLayoutObjective::new(
         (rectangle_dimensions.0, rectangle_dimensions.1), PRECISION
     );
     
-    // Use Bayesian optimization
-    let optimizer = BayesianOptimizer::new(max_iter, 42, objective);
+    // Use CMA-ES optimization
+    let optimizer = CmaesOptimizer::new(objective, max_iter);
     
     let ranges = vec![tree_angle_range, dy_range];
     let (best_params, best_score) = optimizer.optimize::<AreaEvaluator>(&ranges);

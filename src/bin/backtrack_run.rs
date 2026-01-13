@@ -20,9 +20,9 @@ fn main() {
     println!("=== Backtracking Solver ===\n");
 
     // Parameters
-    let nb_trees = 88;
-    let max_steps = 5;
-    let optimizer_max_iter = 100;
+    let nb_trees = 121;
+    let max_steps = 50;
+    let optimizer_max_iter = 1000;
     let seed = 42;
     
     // Create initial pattern configuration

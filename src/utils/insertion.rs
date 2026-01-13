@@ -28,6 +28,7 @@ pub trait InsertionStrategy {
 pub struct OptimizerInsertionStrategy<O> {
     pub optimizer: O,
     pub ranges: Vec<(f64, f64)>,
+    pub nb_trees: usize,
     pub paving: Paving,
     pub pattern_size: PatternSize,
 }
@@ -37,17 +38,15 @@ impl<O> OptimizerInsertionStrategy<O>{
         optimizer: O,
         ranges: Vec<(f64, f64)>,
         pattern_size: PatternSize,
+        nb_trees: usize,
     ) -> Self {
-        let nb_trees = match pattern_size {
-            PatternSize::Size1 => 1,
-            PatternSize::Size2 => 2,
-        };
         let paving = Paving::new(nb_trees, PRECISION);
         Self {
             optimizer,
             ranges,
             paving,
             pattern_size,
+            nb_trees,
         }
     }
 }
@@ -89,7 +88,11 @@ where
                 nb_patterns_to_add = nb_trees_to_add / 2 + 1 * (nb_trees_to_add % 2);
             },
         }
-
+        if base_config.forest.is_empty() {
+            self.paving.pave_optimal_square(&pattern_config);
+            base_config.clone_from(&self.paving.pool.config_buffer);
+            return;
+        }
         self.paving.pave_optimal_split(nb_patterns_to_add, &pattern_config, base_config, border);
     }
 

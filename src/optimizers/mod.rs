@@ -1,6 +1,9 @@
 mod bayesian;
 pub use bayesian::{BayesianOptimizer, BayesianObjective};
 
+mod cmaes;
+pub use cmaes::CmaesOptimizer;
+
 mod simplex;
 pub use simplex::SimplexOptimizer;
 

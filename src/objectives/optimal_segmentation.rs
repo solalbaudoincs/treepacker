@@ -13,24 +13,11 @@ pub struct PavingOptimalSplit {
     pub base_config: Configuration,
     pub pattern_size: PatternSize,
     pub border: Border,
+    pub nb_trees: usize,
 }
 
 impl PavingOptimalSplit {
-    pub fn new(pattern_size: PatternSize, border: Border) -> Self {
-        let config_buffer = Configuration::pre_allocate(0);
-        let opposite_config_buffer = Configuration::pre_allocate(0);
-        let base_config = Configuration::pre_allocate(0);
-        Self {
-            config_buffer,
-            opposite_config_buffer,
-            nb_trees_to_add: 0,
-            base_config,
-            pattern_size,
-            border,
-        }
-    }
-
-    pub fn pre_allocate(nb_trees: usize, pattern_size: PatternSize, border: Border) -> Self {
+    pub fn new(pattern_size: PatternSize, border: Border, nb_trees: usize) -> Self {
         let config_buffer = Configuration::pre_allocate(nb_trees);
         let opposite_config_buffer = Configuration::pre_allocate(nb_trees);
         let base_config = Configuration::pre_allocate(nb_trees);
@@ -41,6 +28,7 @@ impl PavingOptimalSplit {
             base_config,
             pattern_size,
             border,
+            nb_trees,
         }
     }
 
@@ -70,6 +58,12 @@ impl PavingOptimalSplit {
         };
         
         self.config_buffer.clone_from(&self.base_config);
+
+        if self.config_buffer.forest.is_empty() {
+            paving.pave_optimal_square(&pattern_config);
+            self.config_buffer.clone_from(&paving.pool.config_buffer);
+            return E::evaluate(&self.config_buffer);
+        }
 
         paving.pave_optimal_split(nb_patterns, &pattern_config, &mut self.config_buffer, self.border);
 

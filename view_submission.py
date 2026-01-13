@@ -59,7 +59,7 @@ def load_submission(filepath):
 
 
 def visualize():
-    csv_path = "submission.csv"
+    csv_path = "submission_pub.csv"
 
     try:
         df = load_submission(csv_path)
