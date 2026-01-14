@@ -1,15 +1,14 @@
 #[cfg(test)]
 mod tests {
-    use crate::solver::BacktrackingSolver;
+    use crate::optimizer::BacktrackingSolver;
     use crate::utils::{Paving, Border, PRECISION};
     use crate::prelude::*;
     use crate::visualisation::plot_config;
 
     fn init_config_pattern() -> Configuration {
-        let tree1 = ChristmasTree::new(0.0, 0.0, 291.50);
         let dy = 0.0629;
 
-        Paving::create_initial_pattern_config(tree1, dy, PRECISION)
+        Paving::create_initial_pattern_config((291.50, 291.50 + 180.0), dy, PRECISION)
     }
 
     #[test]

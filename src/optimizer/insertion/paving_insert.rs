@@ -1,13 +1,8 @@
-use crate::prelude::{ChristmasTree, Configuration};
+use crate::prelude::{ChristmasTree, Configuration, PatternSize};
 use crate::utils::{Paving, PRECISION};
-use crate::optimizers::{ImprovementOptimizer, Optimizer};
+use crate::optimizer::optimizers::{ImprovementOptimizer, Optimizer};
 use crate::eval::Evaluator;
 
-#[derive(Debug, Clone, Copy)]
-pub enum PatternSize {
-    Size1,
-    Size2,
-}
 
 
 pub trait InsertionStrategy {
@@ -18,14 +13,13 @@ pub trait InsertionStrategy {
         &mut self, 
         base_config: &mut Configuration, 
         nb_trees_to_add: usize, 
-        pattern_size: PatternSize,
     );
 
     fn name(&self) -> &str;
 }
 
 
-pub struct OptimizerInsertionStrategy<O> {
+pub struct PavingInsertionStrategy<O> {
     pub optimizer: O,
     pub ranges: Vec<(f64, f64)>,
     pub nb_trees: usize,
@@ -33,7 +27,7 @@ pub struct OptimizerInsertionStrategy<O> {
     pub pattern_size: PatternSize,
 }
 
-impl<O> OptimizerInsertionStrategy<O>{
+impl<O> PavingInsertionStrategy<O>{
     pub fn new(
         optimizer: O,
         ranges: Vec<(f64, f64)>,
@@ -51,7 +45,7 @@ impl<O> OptimizerInsertionStrategy<O>{
     }
 }
 
-impl<O> InsertionStrategy for OptimizerInsertionStrategy<O> 
+impl<O> InsertionStrategy for PavingInsertionStrategy<O> 
 where
     O: Optimizer + ImprovementOptimizer,
     {
@@ -59,14 +53,13 @@ where
         &mut self, 
         base_config: &mut Configuration, 
         nb_trees_to_add: usize, 
-        pattern_size: PatternSize,
     ) {
         let (best_params, _best_score) = self.optimizer.optimize::<E>(&self.ranges[..]);
         let border = self.optimizer.get_border();
 
         let pattern_config;
         let nb_patterns_to_add;
-        match pattern_size {
+        match self.pattern_size {
             PatternSize::Size1 => {
                 if best_params.len() != 1 {
                     panic!("Expected 1 parameter for Size1 pattern, got {}", best_params.len());
@@ -83,8 +76,7 @@ where
                 }
                 let angle = best_params[0];
                 let dy = best_params[1];
-                let tree = ChristmasTree::new(0.0, 0.0, angle);
-                pattern_config = Paving::create_initial_pattern_config(tree, dy, PRECISION);
+                pattern_config = Paving::create_initial_pattern_config((angle, angle + 180.0), dy, PRECISION);
                 nb_patterns_to_add = nb_trees_to_add / 2 + 1 * (nb_trees_to_add % 2);
             },
         }

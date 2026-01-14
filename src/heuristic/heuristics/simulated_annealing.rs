@@ -1,7 +1,7 @@
 use super::Heuristic;
 
 use crate::eval::Evaluator;
-use crate::neighborhood::Neighborhood;
+use crate::heuristic::neighborhood::Neighborhood;
 use crate::prelude::Configuration;
 
 use rand::Rng;

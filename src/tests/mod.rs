@@ -1,3 +1,3 @@
 pub mod collision_motor;
-pub mod solver;
+pub mod optimizer_tests;
 pub mod paving;

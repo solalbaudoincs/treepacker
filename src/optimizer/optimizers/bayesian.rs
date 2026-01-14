@@ -1,8 +1,8 @@
 use egobox_ego::EgorBuilder;
 use ndarray::{Array2, ArrayView2};
 
-use crate::optimizers::{Optimizer, ImprovementOptimizer};
-use crate::objectives::{ImprovementObjective, Objective};
+use crate::optimizer::optimizers::{Optimizer, ImprovementOptimizer};
+use crate::optimizer::objectives::{ImprovementObjective, Objective};
 use crate::eval::Evaluator;
 use crate::prelude::Configuration;
 

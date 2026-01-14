@@ -1,6 +1,5 @@
 #[cfg(test)]
 mod tests {
-    use crate::prelude::{ChristmasTree};
     use crate::utils::{Paving, Border, PRECISION};
     use crate::visualisation::plot_config;
 
@@ -12,8 +11,7 @@ mod tests {
         std::fs::create_dir_all("src/tests/paving").ok();
         
         // 1. Créer une config initiale
-        let tree_init = ChristmasTree::new(0.0, 0.0, 0.0);
-        let pattern_init = Paving::create_initial_pattern_config(tree_init, 0.0, PRECISION);
+        let pattern_init = Paving::create_initial_pattern_config((0.0, 180.0), 0.0, PRECISION);
         
         let mut paving_init = Paving::new(100, PRECISION);
         paving_init.pave_optimal_square(&pattern_init);
@@ -37,8 +35,7 @@ mod tests {
         ];
         
         // Pattern unique pour tous les bords
-        let tree_pattern = ChristmasTree::new(0.0, 0.0, 0.0);
-        let pattern_to_add = Paving::create_initial_pattern_config(tree_pattern, 0.1, PRECISION);
+        let pattern_to_add = Paving::create_initial_pattern_config((0.0, 180.0), 0.1, PRECISION);
         
         // Visualiser le pattern
         plot_config(&pattern_to_add, "src/tests/paving/test_optimal_split_pattern.png")
@@ -97,8 +94,7 @@ mod tests {
     fn test_find_best_split_grid_layout_match_init() {
         println!("\n=== Test find_best_split_grid_layout exact match ===\n");
         
-        let tree = ChristmasTree::new(0.0, 0.0, 0.0);
-        let pattern = Paving::create_initial_pattern_config(tree, 0.0, PRECISION);
+        let pattern = Paving::create_initial_pattern_config((0.0, 180.0), 0.0, PRECISION);
         let mut paving = Paving::new(100, PRECISION);
         
         // Define target dimensions (columns x rows)

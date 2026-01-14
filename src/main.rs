@@ -1,10 +1,10 @@
 use treepacker::eval::{Evaluator, ScoreEvaluator};
-use treepacker::init::TiledInitializer;
-use treepacker::neighborhood::{
+use treepacker::heuristic::init::TiledInitializer;
+use treepacker::heuristic::neighborhood::{
     AffineSqueeze, BanditNeighborhood, MoveRandomTree, NeighborhoodRegistry, RotateSingleTree,
     SlideRandomTree, SwapTrees,
 };
-use treepacker::solver::{SimulatedAnnealingSolver, Solver};
+use treepacker::heuristic::solver::{SimulatedAnnealingSolver, Solver};
 
 use treepacker::prelude::Submission;
 use treepacker::log_info;

@@ -3,7 +3,7 @@ use crate::prelude::Configuration;
 use crate::utils::Border;
 
 mod two_trees;
-pub use two_trees::{TwoTreeLineObjective, TwoTreeLayoutObjective};
+pub use two_trees::{TwoTreeLineObjective, ASymTwoTreeLayoutObjective, SymTwoTreeLayoutObjective};
 
 mod optimal_segmentation;
 pub use optimal_segmentation::PavingOptimalSplit;

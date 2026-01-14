@@ -1,8 +1,8 @@
 use argmin::core::{CostFunction, Error, Executor};
 use argmin::solver::neldermead::NelderMead;
 
-use crate::optimizers::{ImprovementOptimizer, Optimizer};
-use crate::objectives::{Objective, ImprovementObjective};
+use crate::optimizer::optimizers::{ImprovementOptimizer, Optimizer};
+use crate::optimizer::objectives::{Objective, ImprovementObjective};
 use crate::eval::Evaluator;
 use crate::prelude::Configuration;
 

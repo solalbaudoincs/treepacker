@@ -73,6 +73,15 @@ impl Configuration {
             .map(|tree_wrapper| tree_wrapper.index)
     }
 
+    pub fn remove_tree(&mut self, index: usize) {
+        let wrapper = self.wrappers[index].clone();
+        self.rtree.remove(&wrapper);
+        self.wrappers.remove(index);
+        self.forest.remove(index);
+        // Rebuild RTree to update indices
+        self.rebuild_rtree();
+    }
+
     /// Modifie un arbre et met à jour le R-Tree incrémentalement.
     /// C'est beaucoup plus rapide que de tout reconstruire.
     pub fn update_tree(&mut self, index: usize, new_x: f64, new_y: f64, new_angle: f64) {
@@ -189,5 +198,39 @@ impl Configuration {
             }
         }
         false
+    }
+
+    pub fn remove_corner_tree(&mut self, border1: Border, border2: Border) {
+        let (min_x, min_y, max_x, max_y) = self.bounding_box();
+        let mut index_to_remove: Option<usize> = None;
+
+        for (i, wrapper) in self.wrappers.iter().enumerate() {
+            let envelope = wrapper.envelope();
+            
+            let touches_b1 = match border1 {
+                Border::Left => envelope.lower()[0] <= min_x + f64::EPSILON,
+                Border::Right => envelope.upper()[0] >= max_x - f64::EPSILON,
+                Border::Top => envelope.upper()[1] >= max_y - f64::EPSILON,
+                Border::Bottom => envelope.lower()[1] <= min_y + f64::EPSILON,
+            };
+
+            if !touches_b1 { continue; }
+
+            let touches_b2 = match border2 {
+                Border::Left => envelope.lower()[0] <= min_x + f64::EPSILON,
+                Border::Right => envelope.upper()[0] >= max_x - f64::EPSILON,
+                Border::Top => envelope.upper()[1] >= max_y - f64::EPSILON,
+                Border::Bottom => envelope.lower()[1] <= min_y + f64::EPSILON,
+            };
+
+            if touches_b2 {
+                index_to_remove = Some(i);
+                break;
+            }
+        }
+
+        if let Some(idx) = index_to_remove {
+            self.remove_tree(idx);
+        }
     }
 }

@@ -1,11 +1,46 @@
 use cmaes::{CMAESOptions, DVector};
-use std::cell::RefCell;
 
-use crate::optimizers::{Optimizer, ImprovementOptimizer};
-use crate::objectives::{Objective, ImprovementObjective};
+use crate::optimizer::optimizers::{Optimizer, ImprovementOptimizer};
+use crate::optimizer::objectives::{Objective, ImprovementObjective};
 use crate::eval::Evaluator;
 use crate::prelude::Configuration;
 use crate::utils::Border;
+
+struct CmaesProblem<'a, Obj> {
+    objective: Obj,
+    ranges: &'a [(f64, f64)],
+}
+
+impl<'a, Obj: Objective<Vec<f64>> + Clone> CmaesProblem<'a, Obj> {
+    fn new(objective: Obj, ranges: &'a [(f64, f64)]) -> Self {
+        Self {
+            objective,
+            ranges,
+        }
+    }
+
+    fn score<E: Evaluator>(&mut self, x: &DVector<f64>) -> f64 {
+        let dim = self.ranges.len();
+
+        // 1. Check normalized bounds [0, 1]
+        for &val in x.iter() {
+            if val < 0.0 || val > 1.0 {
+                return f64::INFINITY;
+            }
+        }
+
+        // 2. Denormalize: Scale [0, 1] back to real ranges
+        let mut params = Vec::with_capacity(dim);
+        for (i, &norm_val) in x.iter().enumerate() {
+            let (min, max) = self.ranges[i];
+            let real_val = min + norm_val * (max - min);
+            params.push(real_val);
+        }
+
+        // 3. Evaluate
+        self.objective.evaluate::<E>(params)
+    }
+}
 
 pub struct CmaesOptimizer<Obj> {
     pub objective: Obj,
@@ -35,27 +70,10 @@ impl<Obj: Objective<Vec<f64>> + Clone> Optimizer for CmaesOptimizer<Obj> {
         let sigma = 0.2; // Initial step covers reasonable portion of [0, 1]
 
         // 2. Prep ranges for closure
-        let ranges_vec = ranges.to_vec();
-        let obj_cell = RefCell::new(self.objective.clone());
+        let mut problem = CmaesProblem::new(self.objective.clone(), ranges);
 
         let objective_fn = move |x: &DVector<f64>| -> f64 {
-            // Check normalized bounds [0, 1]
-            for &val in x.iter() {
-                if val < 0.0 || val > 1.0 {
-                    return f64::INFINITY; 
-                }
-            }
-            
-            // 3. Denormalize: Scale [0, 1] back to real ranges
-            let mut params = Vec::with_capacity(dim);
-            for (i, &norm_val) in x.iter().enumerate() {
-                let (min, max) = ranges_vec[i];
-                let real_val = min + norm_val * (max - min);
-                params.push(real_val);
-            }
-
-            // Evaluate
-            obj_cell.borrow_mut().evaluate::<E>(params)
+            problem.score::<E>(x)
         };
 
         // 4. Configure and run CMA-ES

@@ -7,9 +7,9 @@ use indicatif::{ParallelProgressIterator, ProgressBar};
 use rayon::prelude::*;
 
 use crate::eval::Evaluator;
-use crate::heuristics::{Heuristic, SimulatedAnnealing};
-use crate::init::Initializer;
-use crate::neighborhood::Neighborhood;
+use crate::heuristic::heuristics::{Heuristic, SimulatedAnnealing};
+use crate::heuristic::init::Initializer;
+use crate::heuristic::neighborhood::Neighborhood;
 use crate::prelude::Configuration;
 use crate::log_info;
 

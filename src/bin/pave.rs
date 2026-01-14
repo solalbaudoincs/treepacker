@@ -1,4 +1,3 @@
-use treepacker::collision_motor::christmas_tree::ChristmasTree;
 use treepacker::utils::{Paving, PRECISION};
 use treepacker::submission_io::submission::Submission;
 use treepacker::log_info;
@@ -15,10 +14,10 @@ fn main() {
 
     // let dy = tree0.center_y - tree1.center_y;
 
-    let tree1 = ChristmasTree::new(0.0, 0.0, 291.50);
+    let tree_angle = 291.50;
     let dy = 0.0629;
 
-    let two_trees_config = Paving::create_initial_pattern_config(tree1, dy, PRECISION);
+    let two_trees_config = Paving::create_initial_pattern_config((tree_angle, tree_angle + 180.0), dy, PRECISION);
 
     log_info!("Created two-trees configuration");
     log_info!("Tree 0: {}", two_trees_config.forest[0]);

@@ -1,9 +1,9 @@
-use treepacker::collision_motor::christmas_tree::ChristmasTree;
 use treepacker::eval::AreaEvaluator;
-use treepacker::optimizers::{CmaesOptimizer, Optimizer};
+use treepacker::optimizer::optimizers::{CmaesOptimizer, Optimizer};
 use treepacker::utils::{PRECISION, Paving};
-use treepacker::objectives::TwoTreeLayoutObjective;
+use treepacker::optimizer::objectives::SymTwoTreeLayoutObjective;
 use treepacker::submission_io::submission::Submission;
+use treepacker::prelude::*;
 use treepacker::log_info;
 
 fn main() {
@@ -11,8 +11,8 @@ fn main() {
 
     let max_iter = 1000;
     
-    let tree_angle_range = (0.0, 360.0);
-    let dy_range = (-0.5, 0.5);
+    let tree_angle_range = ANGLE_RANGE;
+    let dy_range = DY_RANGE;
 
     // 1. Run optimization once for a reference tree count
     let nb_trees_ref = 100;
@@ -20,7 +20,7 @@ fn main() {
     // let line_dimensions = 25;
     log_info!("=== Running CMA-ES Optimization for {} trees ===", nb_trees_ref);
     
-    let objective = TwoTreeLayoutObjective::new(
+    let objective = SymTwoTreeLayoutObjective::new(
         (rectangle_dimensions.0, rectangle_dimensions.1), PRECISION
     );
     
@@ -30,15 +30,14 @@ fn main() {
     let ranges = vec![tree_angle_range, dy_range];
     let (best_params, best_score) = optimizer.optimize::<AreaEvaluator>(&ranges);
 
-    let best_angle = best_params[0];
+    let best_angle1 = best_params[0];
     let best_dy = best_params[1];
 
     log_info!("Optimization finished!");
-    log_info!("Best Angle: {:.5}, Best DY: {:.5}, Score: {:.3}", best_angle, best_dy, best_score);
+    log_info!("Best Angle1: {:.5}, Best DY: {:.5}, Score: {:.3}", best_angle1, best_dy, best_score);
 
     // 2. Create the optimal two-trees configuration with these parameters
-    let tree1 = ChristmasTree::new(0.0, 0.0, best_angle);
-    let two_trees_config = Paving::create_initial_pattern_config(tree1, best_dy, PRECISION);
+    let two_trees_config = Paving::create_initial_pattern_config((best_angle1, best_angle1 + 180.0), best_dy, PRECISION);
     
     log_info!("\n=== Creating rectangles for all tree counts ===");
 

@@ -113,11 +113,7 @@ impl eframe::App for TreePackerApp {
                     if self.show_current {
                         if let Some(config) = &self.current_config {
                             for (i, wrapper) in config.iter().enumerate() {
-                                let pts: Vec<[f64; 2]> = wrapper.polygon
-                                    .exterior()
-                                    .points()
-                                    .map(|p| [p.x(), p.y()])
-                                    .collect();
+                                let pts = crate::visualisation::polygon_to_plot_points(&wrapper.polygon);
 
                                 plot_ui.polygon(
                                     Polygon::new(
@@ -134,11 +130,7 @@ impl eframe::App for TreePackerApp {
                     if self.show_best {
                         if let Some(config) = &self.best_config {
                             for (i, wrapper) in config.iter().enumerate() {
-                                let pts: Vec<[f64; 2]> = wrapper.polygon
-                                    .exterior()
-                                    .points()
-                                    .map(|p| [p.x(), p.y()])
-                                    .collect();
+                                let pts = crate::visualisation::polygon_to_plot_points(&wrapper.polygon);
 
                                 plot_ui.polygon(
                                     Polygon::new(

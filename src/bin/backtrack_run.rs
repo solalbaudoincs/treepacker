@@ -1,10 +1,9 @@
-use treepacker::collision_motor::christmas_tree::ChristmasTree;
 use treepacker::eval::{ScoreEvaluator};
 use treepacker::utils::{Paving, PRECISION};
-use treepacker::solver::BacktrackingSolver;
+use treepacker::optimizer::backtrack::BacktrackingSolver;
 
 #[cfg(feature = "gui")]
-use treepacker::gui::TreePackerApp;
+use treepacker::visualisation::TreePackerApp;
 #[cfg(feature = "gui")]
 use treepacker::live::LiveMessage;
 #[cfg(feature = "gui")]
@@ -20,18 +19,18 @@ fn main() {
     println!("=== Backtracking Solver ===\n");
 
     // Parameters
-    let nb_trees = 121;
+    let nb_trees = 65;
     let max_steps = 50;
     let optimizer_max_iter = 1000;
     let seed = 42;
     
     // Create initial pattern configuration
     println!("Creating initial pattern...");
-    let tree = ChristmasTree::new(0.0, 0.0, 291.50);
+    let tree_angle = 291.50;
     let dy = 0.0629;
 
     let pattern_config = Paving
-        ::create_initial_pattern_config(tree, dy, PRECISION);
+        ::create_initial_pattern_config((tree_angle, tree_angle + 180.0), dy, PRECISION);
     
     println!("Initial pattern has {} trees", pattern_config.forest.len());
     

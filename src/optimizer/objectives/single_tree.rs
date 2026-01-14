@@ -2,7 +2,7 @@ use crate::eval::{Evaluator};
 use crate::prelude::Configuration;
 use crate::prelude::ChristmasTree;
 use crate::utils::Paving;
-use crate::objectives::Objective;
+use crate::optimizer::objectives::Objective;
 
 #[derive(Clone)]
 pub struct SingleTreeLineObjective {

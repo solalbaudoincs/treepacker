@@ -1,10 +1,12 @@
 use crate::log_info;
 use crate::eval::{Evaluator};
-use crate::objectives::{ImprovementObjective, PavingOptimalSplit};
-use crate::optimizers::CmaesOptimizer;
-use crate::prelude::Configuration;
-use crate::utils::{Border, PRECISION, PatternSize, Paving};
-use crate::utils::{OptimizerInsertionStrategy, InsertionStrategy};
+use crate::optimizer::objectives::{ImprovementObjective, PavingOptimalSplit};
+use crate::optimizer::optimizers::CmaesOptimizer;
+use crate::optimizer::insertion::paving_insert::PavingInsertionStrategy;
+use crate::optimizer::insertion::InsertionStrategy;
+use crate::prelude::*;
+use crate::utils::{Border, PRECISION, Paving};
+
 #[cfg(feature = "gui")]
 use crate::live::LiveMessage;
 #[cfg(feature = "gui")]
@@ -214,14 +216,14 @@ impl BacktrackingSolver {
             objective.set_nb_trees_to_add(nb_trees_to_add);
 
             let optimizer = CmaesOptimizer::new(objective.clone(), self.optimizer_max_iterations);
-            let ranges = vec![(0.0, 360.0), (-0.7, 0.7)];
-            let mut strategy = OptimizerInsertionStrategy::new(
+            let ranges = vec![ANGLE_RANGE, ANGLE_RANGE, DY_RANGE];
+            let mut strategy = PavingInsertionStrategy::new(
                 optimizer,
                 ranges,
                 PatternSize::Size2,
                 self.nb_trees
             );
-            strategy.insert::<E>(&mut self.pool.buffer_size2, nb_trees_to_add, PatternSize::Size2);
+            strategy.insert::<E>(&mut self.pool.buffer_size2, nb_trees_to_add);
         }
         // Strategy 1
         {
@@ -235,14 +237,14 @@ impl BacktrackingSolver {
             objective.set_nb_trees_to_add(nb_trees_to_add);
 
             let optimizer = CmaesOptimizer::new(objective.clone(), self.optimizer_max_iterations);
-            let ranges = vec![(0.0, 360.0)];
-            let mut strategy = OptimizerInsertionStrategy::new(
+            let ranges = vec![ANGLE_RANGE];
+            let mut strategy = PavingInsertionStrategy::new(
                 optimizer,
                 ranges,
                 PatternSize::Size1,
                 self.nb_trees
             );
-            strategy.insert::<E>(&mut self.pool.buffer_size1, nb_trees_to_add, PatternSize::Size1);
+            strategy.insert::<E>(&mut self.pool.buffer_size1, nb_trees_to_add);
         }
 
 

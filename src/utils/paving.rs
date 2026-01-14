@@ -20,6 +20,14 @@ impl Border {
             Border::Bottom => Border::Top,
         }
     }
+    pub fn next(&self) -> Border {
+        match self {
+            Border::Left => Border::Top,
+            Border::Top => Border::Right,
+            Border::Right => Border::Bottom,
+            Border::Bottom => Border::Left,
+        }
+    }
 }
 
 pub struct PavingPool {
@@ -58,27 +66,22 @@ impl Paving {
     ///
     /// # Arguments
     ///
-    /// * `tree` - The first tree
-    /// * `config_angle` - The angle to rotate the entire configuration
+    /// * `tree_angles` - The angles for the two trees (angle1, angle2)
     /// * `dy` - The vertical displacement between the two trees
     /// * `precision` - The power of 10 to use for the precision of the displacement
     ///
     /// # Returns
     ///
     /// * `config` - The configuration containing the two trees
-    pub fn create_initial_pattern_config(tree: ChristmasTree, dy: f64, precision: usize) -> Configuration {
-        let mut config = Configuration::new(vec![tree.clone()]);
+    pub fn create_initial_pattern_config(tree_angles: (f64, f64), dy: f64, precision: usize) -> Configuration {
+        // Create the first tree at origin with the first angle
+        let tree1 = ChristmasTree::new(0.0, 0.0, tree_angles.0);
+        let mut config = Configuration::new(vec![tree1]);
         
-        // Calculate optimal dx using squeeze logic
-        
-        // Create the second tree rotated 180 degrees
-        let mut tree2 = tree.clone();
-        
+        // Create the second tree with the second angle
         // Initial placement: far enough to avoid collision
-        let mut shift_x = tree.center_x + TREE_RADIUS * 3.0;
-        tree2.center_x += shift_x;
-        tree2.center_y += dy;
-        tree2.angle += 180.0;
+        let initial_x = TREE_RADIUS * 3.0;
+        let mut tree2 = ChristmasTree::new(initial_x, dy, tree_angles.1);
         
         // Squeeze logic: progressively move tree2 closer to tree1
         let mut step = 0.5;
@@ -86,8 +89,8 @@ impl Paving {
             loop {
                 tree2.center_x -= step;
                 
-                if !config.has_collision_with_trees(&[tree2]) && tree2.center_x > tree.center_x {
-                    shift_x -= step;
+                if !config.has_collision_with_trees(&[tree2]) && tree2.center_x > 0.0 {
+                    // Continue moving closer
                 } else {
                     // Collision detected, move back
                     tree2.center_x += step;
@@ -173,7 +176,7 @@ impl Paving {
     }
 
 
-    fn complete_config(
+    fn complete_split(
         &mut self,
         nb_cols: usize,
         nb_rows: usize,
@@ -186,7 +189,7 @@ impl Paving {
 
         match border {
             Border::Bottom => {
-                self.complete_config_impl(
+                self.complete_split_impl(
                     nb_cols, nb_rows, pattern_config, config, precision,
                     true,   // build_horizontal (row)
                     true,   // align_x
@@ -195,7 +198,7 @@ impl Paving {
                 );
             }
             Border::Top => {
-                self.complete_config_impl(
+                self.complete_split_impl(
                     nb_cols, nb_rows, pattern_config, config, precision,
                     true,   // build_horizontal (row)
                     true,   // align_x
@@ -204,7 +207,7 @@ impl Paving {
                 );
             }
             Border::Right => {
-                self.complete_config_impl(
+                self.complete_split_impl(
                     nb_cols, nb_rows, pattern_config, config, precision,
                     false,  // build_horizontal (column)
                     false,  // align_x (align_y instead)
@@ -213,7 +216,7 @@ impl Paving {
                 );
             }
             Border::Left => {
-                self.complete_config_impl(
+                self.complete_split_impl(
                     nb_cols, nb_rows, pattern_config, config, precision,
                     false,  // build_horizontal (column)
                     false,  // align_x (align_y instead)
@@ -226,7 +229,7 @@ impl Paving {
         config.rebuild_rtree();
     }
 
-    fn complete_config_impl(
+    fn complete_split_impl(
         &mut self,
         nb_cols: usize,
         nb_rows: usize,
@@ -269,7 +272,13 @@ impl Paving {
         
         // Stack lines
         let iterations = if build_horizontal { nb_rows } else { nb_cols };
+
         for i in 0..iterations {
+
+            if config.forest.len() >= self.nb_trees {
+                break;
+            }
+
             for tree in self.pool.tree_buffer.iter() {
                 let mut new_tree = tree.clone();
                 if build_horizontal {
@@ -305,7 +314,8 @@ impl Paving {
         self.pool.config_buffer.clear();
         self.pool.tree_buffer.clear();
         
-        self.complete_config(
+
+        self.complete_split(
             best_cols,
             best_rows,
             pattern_config,
@@ -313,8 +323,8 @@ impl Paving {
             PRECISION,
             border,
         );
-    }
 
+    }
     
     /// Find the best grid layout (cols x rows) to make the most square-like shape
     /// 
