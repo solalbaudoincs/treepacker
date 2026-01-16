@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod tests {
     use crate::utils::{Paving, Border, PRECISION};
+    use crate::prelude::Configuration;
     use crate::visualisation::plot_config;
 
     #[test]
@@ -14,8 +15,8 @@ mod tests {
         let pattern_init = Paving::create_initial_pattern_config((0.0, 180.0), 0.0, PRECISION);
         
         let mut paving_init = Paving::new(100, PRECISION);
-        paving_init.pave_optimal_square(&pattern_init);
-        let base_config = paving_init.pool.config_buffer.clone();
+        let mut base_config = Configuration::new(vec![]);
+        paving_init.pave_optimal_square(&pattern_init, &mut base_config);
         
         let initial_count = base_config.forest.len();
         let (base_width, base_height) = base_config.bounding_box_dimensions();
@@ -48,8 +49,8 @@ mod tests {
             let mut config = base_config.clone();
             
             let (pattern_width, pattern_height) = pattern_to_add.bounding_box_dimensions();
-            println!("Pattern: {} arbres, dims: {:.2} x {:.2}", 
-                     pattern_to_add.forest.len(), pattern_width, pattern_height);
+                println!("Pattern: {} arbres, dims: {:.2} x {:.2}", 
+                         pattern_to_add.forest.len(), pattern_width, pattern_height);
             
             // Faire un optimal split
             let nb_patterns_to_add = 12;
@@ -106,8 +107,9 @@ mod tests {
         
         // Build the specific grid configuration using pave_rectangle
         // explicitely using the pattern we will test with
-        paving.pave_rectangle(target_cols, target_rows, &pattern);
-        let (config_width, config_height) = paving.pool.config_buffer.bounding_box_dimensions();
+        let mut rect_config = Configuration::new(vec![]);
+        paving.pave_rectangle(target_cols, target_rows, &pattern, &mut rect_config);
+        let (config_width, config_height) = rect_config.bounding_box_dimensions();
         
         println!("Grid dimensions: val_x: {:.6}, val_y: {:.6}", config_width, config_height);
         

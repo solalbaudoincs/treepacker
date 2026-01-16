@@ -1,6 +1,5 @@
-use crate::eval::{Evaluator};
-use crate::prelude::Configuration;
-use crate::prelude::ChristmasTree;
+use crate::prelude::*;
+use crate::eval::Evaluator;
 use crate::utils::Paving;
 use crate::optimizer::objectives::Objective;
 
@@ -29,21 +28,19 @@ impl SingleTreeLineObjective {
         // 3. Create Paving and solve
         let mut paving = Paving::
             new(self.nb_trees, self.precision);
+
+        let mut workspace = get_workspace(self.nb_trees).lock().unwrap();
         
-        paving.pave_line(&config);
+        paving.pave_line(&config, &mut workspace.config_buffer);
 
-        let best_line = paving.pool.tree_buffer;
-        let mut config = Configuration::new(best_line.clone());
-
-        // 4. Get the score
-        let score = E::evaluate(&mut config);
+        let score = E::evaluate(&mut workspace.config_buffer);
 
         score
     }
 }
 
 impl Objective<Vec<f64>> for SingleTreeLineObjective {
-    fn evaluate<E: Evaluator>(&mut self, params: Vec<f64>) -> f64 {
+    fn evaluate<E: Evaluator>(&self, params: Vec<f64>) -> f64 {
         if params.len() != 1 {
             panic!("SingleTreeLineObjective expects exactly 1 parameter (tree_angle), got {}", params.len());
         }

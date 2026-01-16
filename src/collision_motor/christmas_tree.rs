@@ -1,13 +1,10 @@
 use std::fmt;
 use geo::{BoundingRect, LineString, Polygon, Rotate, Translate, coord};
-use rstar::{AABB, RTreeObject};
+use rstar::*;
 
 pub const MAX_TREE_WIDTH: f64 = 0.7;
 pub const MAX_TREE_HEIGHT: f64 = 0.8;
-
 pub const TREE_RADIUS: f64 = 0.8;
-
-// --- STRUCTURES DE BASE ---
 
 #[derive(Debug, Copy, Clone)]
 pub struct ChristmasTree {

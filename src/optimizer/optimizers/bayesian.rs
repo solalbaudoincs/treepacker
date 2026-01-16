@@ -1,24 +1,23 @@
 use egobox_ego::EgorBuilder;
 use ndarray::{Array2, ArrayView2};
 
-use crate::optimizer::optimizers::{Optimizer, ImprovementOptimizer};
-use crate::optimizer::objectives::{ImprovementObjective, Objective};
+use crate::optimizer::optimizers::Optimizer;
+use crate::optimizer::objectives::Objective;
 use crate::eval::Evaluator;
-use crate::prelude::Configuration;
 
 #[derive(Clone)]
-pub struct BayesianObjective<O>
+pub struct BayesianObjective<'a, O>
 where
-    O: Objective<Vec<f64>> + Clone,
+    O: Objective<Vec<f64>>,
 {
-    objective: O,
+    objective: &'a O,
 }
 
-impl<O> BayesianObjective<O>
+impl<'a, O> BayesianObjective<'a, O>
 where
-    O: Objective<Vec<f64>> + Clone,
+    O: Objective<Vec<f64>>,
 {
-    pub fn new(objective: O) -> Self {
+    pub fn new(objective: &'a O) -> Self {
         Self { 
             objective,
         }
@@ -26,11 +25,10 @@ where
 
     pub fn score<E: Evaluator>(&self, x: &ArrayView2<f64>) -> Array2<f64> {
         let mut results = Array2::zeros((x.nrows(), 1));
-        let mut obj = self.objective.clone();
 
         for (i, row) in x.outer_iter().enumerate() {
             let params: Vec<f64> = row.to_vec();
-            let score = obj.evaluate::<E>(params);
+            let score = self.objective.evaluate::<E>(params);
             results[[i, 0]] = score;
         }
         
@@ -38,10 +36,9 @@ where
     }
 }
 
-pub struct BayesianOptimizer<Obj> {
+pub struct BayesianOptimizer {
     pub max_iterations: usize,
     pub seed: u64,
-    pub objective: Obj,
 }
 
 fn maybe_silence_egobox_logs() {
@@ -59,23 +56,24 @@ fn maybe_silence_egobox_logs() {
     }
 }
 
-impl<Obj> BayesianOptimizer<Obj> {
-    pub fn new(max_iterations: usize, seed: u64, objective: Obj) -> Self {
+impl BayesianOptimizer {
+    pub fn new(max_iterations: usize, seed: u64) -> Self {
         Self {
             max_iterations,
             seed,
-            objective,
         }
     }
 }
 
-impl<Obj: Objective<Vec<f64>> + Clone> Optimizer for BayesianOptimizer<Obj> {
-    fn optimize<E>(
+impl Optimizer<f64> for BayesianOptimizer {
+    fn optimize<E, Obj>(
         &self,
         ranges: &[(f64, f64)],
+        objective: &Obj,
     ) -> (Vec<f64>, f64)
     where
         E: Evaluator,
+        Obj: Objective<Vec<f64>>,
     {
         maybe_silence_egobox_logs();
 
@@ -88,7 +86,7 @@ impl<Obj: Objective<Vec<f64>> + Clone> Optimizer for BayesianOptimizer<Obj> {
             }
         });
 
-        let problem = BayesianObjective::new(self.objective.clone());
+        let problem = BayesianObjective::new(objective);
 
         // Construire et exécuter l'optimisation
         let result = EgorBuilder::optimize(|x: &ArrayView2<f64>| problem.score::<E>(x))
@@ -106,20 +104,5 @@ impl<Obj: Objective<Vec<f64>> + Clone> Optimizer for BayesianOptimizer<Obj> {
         let result_y = result.y_opt[0];
 
         (result_x, result_y)
-    }
-}
-
-impl<Obj> ImprovementOptimizer for BayesianOptimizer<Obj> 
-where
-    Obj: ImprovementObjective,
-{
-    fn set_nb_trees_to_add(&mut self, nb: usize) {
-        self.objective.set_nb_trees_to_add(nb);
-    }
-    fn set_base_configuration(&mut self, config: &Configuration) {
-        self.objective.set_base_configuration(config);
-    }
-    fn get_border(&self) -> crate::utils::Border {
-        self.objective.get_border()
     }
 }

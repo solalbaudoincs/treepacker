@@ -1,18 +1,16 @@
 use cmaes::{CMAESOptions, DVector};
 
-use crate::optimizer::optimizers::{Optimizer, ImprovementOptimizer};
-use crate::optimizer::objectives::{Objective, ImprovementObjective};
+use crate::optimizer::optimizers::Optimizer;
+use crate::optimizer::objectives::Objective;
 use crate::eval::Evaluator;
-use crate::prelude::Configuration;
-use crate::utils::Border;
 
 struct CmaesProblem<'a, Obj> {
-    objective: Obj,
+    objective: &'a Obj,
     ranges: &'a [(f64, f64)],
 }
 
-impl<'a, Obj: Objective<Vec<f64>> + Clone> CmaesProblem<'a, Obj> {
-    fn new(objective: Obj, ranges: &'a [(f64, f64)]) -> Self {
+impl<'a, Obj: Objective<Vec<f64>>> CmaesProblem<'a, Obj> {
+    fn new(objective: &'a Obj, ranges: &'a [(f64, f64)]) -> Self {
         Self {
             objective,
             ranges,
@@ -42,27 +40,27 @@ impl<'a, Obj: Objective<Vec<f64>> + Clone> CmaesProblem<'a, Obj> {
     }
 }
 
-pub struct CmaesOptimizer<Obj> {
-    pub objective: Obj,
+pub struct CmaesOptimizer {
     pub max_generations: usize,
 }
 
-impl<Obj> CmaesOptimizer<Obj> {
-    pub fn new(objective: Obj, max_generations: usize) -> Self {
+impl CmaesOptimizer {
+    pub fn new(max_generations: usize) -> Self {
         Self {
-            objective,
             max_generations,
         }
     }
 }
 
-impl<Obj: Objective<Vec<f64>> + Clone> Optimizer for CmaesOptimizer<Obj> {
-    fn optimize<E>(
+impl Optimizer<f64> for CmaesOptimizer {
+    fn optimize<E, Obj>(
         &self,
         ranges: &[(f64, f64)],
+        objective: &Obj,
     ) -> (Vec<f64>, f64)
     where
         E: Evaluator,
+        Obj: Objective<Vec<f64>>,
     {
         // 1. Normalize Search Space: [0, 1] for all dimensions
         let dim = ranges.len();
@@ -70,7 +68,7 @@ impl<Obj: Objective<Vec<f64>> + Clone> Optimizer for CmaesOptimizer<Obj> {
         let sigma = 0.2; // Initial step covers reasonable portion of [0, 1]
 
         // 2. Prep ranges for closure
-        let mut problem = CmaesProblem::new(self.objective.clone(), ranges);
+        let mut problem = CmaesProblem::new(objective, ranges);
 
         let objective_fn = move |x: &DVector<f64>| -> f64 {
             problem.score::<E>(x)
@@ -97,20 +95,5 @@ impl<Obj: Objective<Vec<f64>> + Clone> Optimizer for CmaesOptimizer<Obj> {
         }
 
         (best_real_params, best_solution.value)
-    }
-}
-
-impl<Obj> ImprovementOptimizer for CmaesOptimizer<Obj> 
-where
-    Obj: ImprovementObjective,
-{
-    fn set_nb_trees_to_add(&mut self, nb: usize) {
-        self.objective.set_nb_trees_to_add(nb);
-    }
-    fn set_base_configuration(&mut self, config: &Configuration) {
-        self.objective.set_base_configuration(config);
-    }
-    fn get_border(&self) -> Border {
-        self.objective.get_border()
     }
 }

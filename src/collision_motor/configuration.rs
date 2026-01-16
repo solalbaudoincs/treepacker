@@ -1,9 +1,12 @@
 use super::christmas_tree::{ChristmasTree, TreeWrapper};
 use super::collision::CollisionIterator;
-use super::geometry::polygons_intersect;
+use super::geometry::{polygons_intersect, point_in_polygon};
 use crate::utils::Border;
-use rstar::{RTree, RTreeObject};
+use rstar::*;
 use std::fmt;
+use fastrand;
+use geo::coord;
+
 
 // --- CONFIGURATION PRINCIPALE ---
 
@@ -54,23 +57,6 @@ impl Configuration {
             wrappers,
             rtree,
         }
-    }
-
-    pub fn bonding_box_touching_trees(&self, border: Border) -> impl Iterator<Item=usize> {
-
-        let (min_x, min_y, max_x, max_y) = self.bounding_box();
-
-        self.rtree.iter()
-            .filter(move |tree_wrapper| {
-                let envelope = tree_wrapper.envelope();
-                match border {
-                    Border::Left => envelope.lower()[0] <= min_x + f64::EPSILON,
-                    Border::Right => envelope.upper()[0] >= max_x - f64::EPSILON,
-                    Border::Top => envelope.upper()[1] >= max_y - f64::EPSILON,
-                    Border::Bottom => envelope.lower()[1] <= min_y + f64::EPSILON,
-                }
-            })
-            .map(|tree_wrapper| tree_wrapper.index)
     }
 
     pub fn remove_tree(&mut self, index: usize) {
@@ -200,6 +186,23 @@ impl Configuration {
         false
     }
 
+    pub fn bonding_box_touching_trees(&self, border: Border) -> impl Iterator<Item=usize> {
+
+        let (min_x, min_y, max_x, max_y) = self.bounding_box();
+
+        self.rtree.iter()
+            .filter(move |tree_wrapper| {
+                let envelope = tree_wrapper.envelope();
+                match border {
+                    Border::Left => envelope.lower()[0] <= min_x + f64::EPSILON,
+                    Border::Right => envelope.upper()[0] >= max_x - f64::EPSILON,
+                    Border::Top => envelope.upper()[1] >= max_y - f64::EPSILON,
+                    Border::Bottom => envelope.lower()[1] <= min_y + f64::EPSILON,
+                }
+            })
+            .map(|tree_wrapper| tree_wrapper.index)
+    }
+
     pub fn remove_corner_tree(&mut self, border1: Border, border2: Border) {
         let (min_x, min_y, max_x, max_y) = self.bounding_box();
         let mut index_to_remove: Option<usize> = None;
@@ -232,5 +235,46 @@ impl Configuration {
         if let Some(idx) = index_to_remove {
             self.remove_tree(idx);
         }
+    }
+
+
+    /// Computes an approximation of the total intersection area between all trees in the configuration
+    /// using monte carlo sampling.
+    /// 
+    /// # Arguments
+    /// * `samples_count` - Number of random samples to use for the approximation.
+    /// 
+    /// # Returns
+    /// * `f64` - Approximation of the total intersection area.
+    pub fn total_intersection_area_approximation(&self, samples_count: usize) -> f64 {
+        let (min_x, min_y, max_x, max_y) = self.bounding_box();
+        let bounding_area = (max_x - min_x) * (max_y - min_y);
+
+        if bounding_area <= 0.0 {
+            return 0.0;
+        }
+
+        let mut intersection_count = 0;
+
+
+        for _ in 0..samples_count {
+            let x = fastrand::f64() * (max_x - min_x) + min_x;
+            let y = fastrand::f64() * (max_y - min_y) + min_y;
+            let point = AABB::from_point([x, y]);
+            let candidates = self.rtree.locate_in_envelope_intersecting(&point);
+            let mut count = 0;
+
+            for wrapper in candidates {
+                if point_in_polygon(coord! { x: x, y: y }, &wrapper.polygon) {
+                    count += 1;
+                }
+                if count > 5 {
+                    break;
+                }
+            }
+            intersection_count += (count - 1).max(0) ;
+        }
+
+    (intersection_count as f64 / samples_count as f64) * bounding_area
     }
 }

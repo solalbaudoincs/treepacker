@@ -1,23 +1,9 @@
 use crate::prelude::{ChristmasTree, Configuration, PatternSize};
-use crate::utils::{Paving, PRECISION};
-use crate::optimizer::optimizers::{ImprovementOptimizer, Optimizer};
+use crate::utils::{Paving, PRECISION, Border};
+use crate::optimizer::optimizers::Optimizer;
 use crate::eval::Evaluator;
-
-
-
-pub trait InsertionStrategy {
-
-    /// Insert a certain number of trees into a base configuration, either on the x-axis or y-axis,
-    /// (this will be choosen optimaly by the paving utils) and either on the right side or left side.
-    fn insert<E: Evaluator>(
-        &mut self, 
-        base_config: &mut Configuration, 
-        nb_trees_to_add: usize, 
-    );
-
-    fn name(&self) -> &str;
-}
-
+use crate::optimizer::insertion::InsertionStrategy;
+use crate::optimizer::objectives::Objective;
 
 pub struct PavingInsertionStrategy<O> {
     pub optimizer: O,
@@ -47,15 +33,16 @@ impl<O> PavingInsertionStrategy<O>{
 
 impl<O> InsertionStrategy for PavingInsertionStrategy<O> 
 where
-    O: Optimizer + ImprovementOptimizer,
+    O: Optimizer<f64>,
     {
-    fn insert<E: Evaluator>(
+    fn insert<E: Evaluator, Obj: Objective<Vec<f64>>>(
         &mut self, 
+        nb_trees_to_add: usize,
+        border: Border,
         base_config: &mut Configuration, 
-        nb_trees_to_add: usize, 
+        objective: &Obj,
     ) {
-        let (best_params, _best_score) = self.optimizer.optimize::<E>(&self.ranges[..]);
-        let border = self.optimizer.get_border();
+        let (best_params, _best_score) = self.optimizer.optimize::<E, Obj>(&self.ranges[..], objective);
 
         let pattern_config;
         let nb_patterns_to_add;
@@ -81,8 +68,7 @@ where
             },
         }
         if base_config.forest.is_empty() {
-            self.paving.pave_optimal_square(&pattern_config);
-            base_config.clone_from(&self.paving.pool.config_buffer);
+            self.paving.pave_optimal_square(&pattern_config, base_config);
             return;
         }
         self.paving.pave_optimal_split(nb_patterns_to_add, &pattern_config, base_config, border);

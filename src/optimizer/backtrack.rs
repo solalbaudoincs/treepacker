@@ -1,6 +1,6 @@
 use crate::log_info;
 use crate::eval::{Evaluator};
-use crate::optimizer::objectives::{ImprovementObjective, PavingOptimalSplit};
+use crate::optimizer::objectives::PavingOptimalSplit;
 use crate::optimizer::optimizers::CmaesOptimizer;
 use crate::optimizer::insertion::paving_insert::PavingInsertionStrategy;
 use crate::optimizer::insertion::InsertionStrategy;
@@ -12,44 +12,12 @@ use crate::live::LiveMessage;
 #[cfg(feature = "gui")]
 use std::sync::mpsc::Sender;
 
-pub struct BacktrackingPool {
-    pub best_config_buffer: Configuration,
-    pub current_config_buffer: Configuration,
-    pub buffer_size1: Configuration,
-    pub buffer_size2: Configuration,
-}
-
-impl BacktrackingPool {
-    pub fn new(
-        nb_trees: usize,
-    ) -> Self {
-        let best_config_buffer = Configuration::pre_allocate(nb_trees);
-        let current_config_buffer = Configuration::pre_allocate(nb_trees);
-        let buffer_size1 = Configuration::pre_allocate(nb_trees);
-        let buffer_size2 = Configuration::pre_allocate(nb_trees);
-        Self {
-            best_config_buffer,
-            current_config_buffer,
-            buffer_size1,
-            buffer_size2,
-        }
-    }
-
-    pub fn clear(&mut self) -> () {
-        self.best_config_buffer.forest.clear();
-        self.current_config_buffer.forest.clear();
-        self.buffer_size1.forest.clear();
-        self.buffer_size2.forest.clear();
-    }
-}
-
 pub struct BacktrackingSolver {
     pub nb_trees: usize,
     pub max_steps: usize,
     pub step_size: f64,
     pub optimizer_max_iterations: usize,
     pub seed: u64,
-    pub pool: BacktrackingPool,
     #[cfg(feature = "gui")]
     pub live_sender: Option<Sender<LiveMessage>>,
     #[cfg(feature = "gui")]
@@ -87,37 +55,6 @@ impl BacktrackingSolver {
 
     pub fn pre_allocate(&mut self, nb_trees: usize) -> () {
         self.pool = BacktrackingPool::new(nb_trees);
-    }
-
-    /// Initialize a solution with a certain paving of the configuration that approximates the optimal square
-    /// this should be called before solve
-    ///
-    /// # Arguments
-    /// * `pattern_config` - The initial configuration to base the paving on
-    /// * `nb_trees` - The number of trees to consider in the paving
-    /// * `precision` - The precision to use in the paving
-    /// * `pattern_dimensions_precision` - The precision for the pattern dimensions
-    ///
-    /// # Returns
-    /// * None - The best configuration is stored in the solver instance
-    ///
-    pub fn initialize(
-        &mut self,
-        pattern_config: &Configuration,
-        nb_trees: usize,
-        precision: usize,
-    ) {
-        let mut paving = Paving::new(
-            nb_trees,
-            precision,
-        );
-        paving.pave_optimal_square(pattern_config);
-        self.pool
-            .best_config_buffer
-            .clone_from(&paving.pool.config_buffer);
-        self.pool
-            .current_config_buffer
-            .clone_from(&self.pool.best_config_buffer);
     }
 
     pub fn get_best_configuration(&self) -> &Configuration {
@@ -195,126 +132,124 @@ impl BacktrackingSolver {
     fn insert_trees<E: Evaluator>(
         &mut self, nb_trees_to_add: usize, border: Border
     ) {
-        if nb_trees_to_add == 0 {
-            return;
-        }
+    //     if nb_trees_to_add == 0 {
+    //         return;
+    //     }
 
-        // Init buffers with current state
-        self.pool.buffer_size2.clone_from(&self.pool.current_config_buffer);
-        self.pool.buffer_size1.clone_from(&self.pool.current_config_buffer);
-
-
-        // Strategy 2
-        {
-            let mut objective = PavingOptimalSplit
-                ::new( 
-                    PatternSize::Size2,
-                    border, 
-                    self.nb_trees
-                );
-            objective.set_base_configuration(&self.pool.buffer_size2);
-            objective.set_nb_trees_to_add(nb_trees_to_add);
-
-            let optimizer = CmaesOptimizer::new(objective.clone(), self.optimizer_max_iterations);
-            let ranges = vec![ANGLE_RANGE, ANGLE_RANGE, DY_RANGE];
-            let mut strategy = PavingInsertionStrategy::new(
-                optimizer,
-                ranges,
-                PatternSize::Size2,
-                self.nb_trees
-            );
-            strategy.insert::<E>(&mut self.pool.buffer_size2, nb_trees_to_add);
-        }
-        // Strategy 1
-        {
-            let mut objective = PavingOptimalSplit
-                ::new(
-                    PatternSize::Size1,
-                    border, 
-                    self.nb_trees
-                );
-            objective.set_base_configuration(&self.pool.buffer_size1);
-            objective.set_nb_trees_to_add(nb_trees_to_add);
-
-            let optimizer = CmaesOptimizer::new(objective.clone(), self.optimizer_max_iterations);
-            let ranges = vec![ANGLE_RANGE];
-            let mut strategy = PavingInsertionStrategy::new(
-                optimizer,
-                ranges,
-                PatternSize::Size1,
-                self.nb_trees
-            );
-            strategy.insert::<E>(&mut self.pool.buffer_size1, nb_trees_to_add);
-        }
+    //     // Init buffers with current state
+    //     self.pool.buffer_size2.clone_from(&self.pool.current_config_buffer);
+    //     self.pool.buffer_size1.clone_from(&self.pool.current_config_buffer);
 
 
-        let score1 = E::evaluate(&self.pool.buffer_size1);
-        let score2 = E::evaluate(&self.pool.buffer_size2);
+    //     // Strategy 2
+    //     {
+    //         let objective = PavingOptimalSplit
+    //             ::new( 
+    //                 PatternSize::Size2,
+    //                 border, 
+    //                 self.nb_trees
+    //             );
 
-        let use_size1 = score1 < score2;
-        let best_score_strategies = if use_size1 { score1 } else { score2 };
-        let best_pattern_str = if use_size1 { "Size1" } else { "Size2" };
+    //         let optimizer = CmaesOptimizer::new(objective.clone(), self.optimizer_max_iterations);
+    //         let ranges = vec![ANGLE_RANGE, ANGLE_RANGE, DY_RANGE];
+    //         let mut strategy = PavingInsertionStrategy::new(
+    //             optimizer,
+    //             ranges,
+    //             PatternSize::Size2,
+    //             self.nb_trees,
+    //             border,
+    //         );
+    //         strategy.insert::<E>(&mut self.pool.buffer_size2, nb_trees_to_add);
+    //     }
+    //     // Strategy 1
+    //     {
+    //         let objective = PavingOptimalSplit
+    //             ::new(
+    //                 PatternSize::Size1,
+    //                 border,
+    //                 self.nb_trees
+    //             );
 
-        #[cfg(feature = "gui")]
-        let current_snapshot = if use_size1 {
-            self.pool.buffer_size1.clone()
-        } else {
-            self.pool.buffer_size2.clone()
-        };
+    //         let optimizer = CmaesOptimizer::new(objective.clone(), self.optimizer_max_iterations);
+    //         let ranges = vec![ANGLE_RANGE];
+    //         let mut strategy = PavingInsertionStrategy::new(
+    //             optimizer,
+    //             ranges,
+    //             PatternSize::Size1,
+    //             self.nb_trees,
+    //             border,
+    //         );
+    //         strategy.insert::<E>(&mut self.pool.buffer_size1, nb_trees_to_add);
+    //     }
 
-        let best_global_score = E::evaluate(&self.pool.best_config_buffer);
 
-        // "Current" snapshot for the GUI: best attempt from this insertion step.
-        #[cfg(feature = "gui")]
-        self.emit(LiveMessage::CurrentConfig(current_snapshot.wrappers.clone()));
+    //     let score1 = E::evaluate(&self.pool.buffer_size1);
+    //     let score2 = E::evaluate(&self.pool.buffer_size2);
 
-        if best_score_strategies < best_global_score {
-            let msg = format!(
-                "Configuration improved using pattern {} (add {} trees): {} < {}",
-                best_pattern_str,
-                nb_trees_to_add,
-                best_score_strategies,
-                best_global_score
-            );
-            log_info!("{}", msg);
+    //     let use_size1 = score1 < score2;
+    //     let best_score_strategies = if use_size1 { score1 } else { score2 };
+    //     let best_pattern_str = if use_size1 { "Size1" } else { "Size2" };
 
-            if use_size1 {
-                self.pool.best_config_buffer.clone_from(&self.pool.buffer_size1);
-            } else {
-                self.pool.best_config_buffer.clone_from(&self.pool.buffer_size2);
-            }
+    //     #[cfg(feature = "gui")]
+    //     let current_snapshot = if use_size1 {
+    //         self.pool.buffer_size1.clone()
+    //     } else {
+    //         self.pool.buffer_size2.clone()
+    //     };
 
-            #[cfg(feature = "gui")]
-            {
-                self.live_iter += 1;
-                let new_best = E::evaluate(&self.pool.best_config_buffer);
+    //     let best_global_score = E::evaluate(&self.pool.best_config_buffer);
 
-                self.emit(LiveMessage::BestConfig(self.pool.best_config_buffer.wrappers.clone()));
-                self.emit(LiveMessage::UpdateScore(self.live_iter as f64, new_best));
-                self.emit(LiveMessage::Log(msg));
-            }
+    //     // "Current" snapshot for the GUI: best attempt from this insertion step.
+    //     #[cfg(feature = "gui")]
+    //     self.emit(LiveMessage::CurrentConfig(current_snapshot.wrappers.clone()));
 
-        } else {
-            let msg = format!(
-                "Configuration did not improve using best pattern {} (add {} trees): {} >= {}",
-                best_pattern_str,
-                nb_trees_to_add,
-                best_score_strategies,
-                best_global_score
-            );
-            log_info!("{}", msg);
+    //     if best_score_strategies < best_global_score {
+    //         let msg = format!(
+    //             "Configuration improved using pattern {} (add {} trees): {} < {}",
+    //             best_pattern_str,
+    //             nb_trees_to_add,
+    //             best_score_strategies,
+    //             best_global_score
+    //         );
+    //         log_info!("{}", msg);
 
-            #[cfg(feature = "gui")]
-            {
-                self.live_iter += 1;
-                self.emit(LiveMessage::BestConfig(self.pool.best_config_buffer.wrappers.clone()));
-                self.emit(LiveMessage::UpdateScore(self.live_iter as f64, best_global_score));
-                self.emit(LiveMessage::Log(msg));
-            }
-        }
+    //         if use_size1 {
+    //             self.pool.best_config_buffer.clone_from(&self.pool.buffer_size1);
+    //         } else {
+    //             self.pool.best_config_buffer.clone_from(&self.pool.buffer_size2);
+    //         }
+
+    //         #[cfg(feature = "gui")]
+    //         {
+    //             self.live_iter += 1;
+    //             let new_best = E::evaluate(&self.pool.best_config_buffer);
+
+    //             self.emit(LiveMessage::BestConfig(self.pool.best_config_buffer.wrappers.clone()));
+    //             self.emit(LiveMessage::UpdateScore(self.live_iter as f64, new_best));
+    //             self.emit(LiveMessage::Log(msg));
+    //         }
+
+    //     } else {
+    //         let msg = format!(
+    //             "Configuration did not improve using best pattern {} (add {} trees): {} >= {}",
+    //             best_pattern_str,
+    //             nb_trees_to_add,
+    //             best_score_strategies,
+    //             best_global_score
+    //         );
+    //         log_info!("{}", msg);
+
+    //         #[cfg(feature = "gui")]
+    //         {
+    //             self.live_iter += 1;
+    //             self.emit(LiveMessage::BestConfig(self.pool.best_config_buffer.wrappers.clone()));
+    //             self.emit(LiveMessage::UpdateScore(self.live_iter as f64, best_global_score));
+    //             self.emit(LiveMessage::Log(msg));
+    //         }
+    //     }
         
-        // Reset current configuration to the best one found so far (revert if no improvement)
-        self.pool.current_config_buffer.clone_from(&self.pool.best_config_buffer);
+    //     // Reset current configuration to the best one found so far (revert if no improvement)
+    //     self.pool.current_config_buffer.clone_from(&self.pool.best_config_buffer);
     }
 
     /// Solve the configuration for a given evaluator and number of trees, tries
@@ -323,9 +258,6 @@ impl BacktrackingSolver {
         init_config_pattern: &Configuration,
         nb_trees: usize,
     ) {
-
-        self.pool.clear();
-        self.initialize(init_config_pattern, nb_trees, PRECISION);
 
         #[cfg(feature = "gui")]
         {

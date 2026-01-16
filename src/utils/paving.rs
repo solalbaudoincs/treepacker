@@ -30,23 +30,9 @@ impl Border {
     }
 }
 
-pub struct PavingPool {
-    pub tree_buffer: Vec<ChristmasTree>,
-    pub config_buffer: Configuration,
-}
-
-impl PavingPool {
-    pub fn new(nb_trees: usize) -> Self {
-        Self {
-            tree_buffer: Vec::with_capacity(nb_trees),
-            config_buffer: Configuration::pre_allocate(nb_trees),
-        }
-    }
-}
-
-pub struct Paving {
+pub struct 
+Paving {
     pub nb_trees: usize,
-    pub pool: PavingPool,
     pub precision: usize,
 }
 
@@ -57,22 +43,25 @@ impl Paving {
     ) -> Self {
         Self {
             nb_trees,
-            pool: PavingPool::new(nb_trees),
             precision,
         }
     }
 
-    /// Creates an initial configuration with two trees positioned according to the given parameters
+    /// Create an initial two-tree `Configuration` and place the second tree relative to the first.
+    ///
+    /// This function returns a newly allocated `Configuration` containing two `ChristmasTree`
+    /// objects. The first tree is placed at (0.0, 0.0) with `tree_angles.0`. The second tree is
+    /// initially placed at a safe X offset and near `dy` vertically, then progressively moved
+    /// closer using a decimal refinement controlled by `precision` until it just avoids
+    /// collisions with the first. Inputs are not modified in-place.
     ///
     /// # Arguments
-    ///
-    /// * `tree_angles` - The angles for the two trees (angle1, angle2)
-    /// * `dy` - The vertical displacement between the two trees
-    /// * `precision` - The power of 10 to use for the precision of the displacement
+    /// - `tree_angles`: angles for the two trees (angle1, angle2)
+    /// - `dy`: vertical offset for the second tree
+    /// - `precision`: number of refinement steps (power-of-10 precision)
     ///
     /// # Returns
-    ///
-    /// * `config` - The configuration containing the two trees
+    /// - `Configuration` containing the two positioned trees
     pub fn create_initial_pattern_config(tree_angles: (f64, f64), dy: f64, precision: usize) -> Configuration {
         // Create the first tree at origin with the first angle
         let tree1 = ChristmasTree::new(0.0, 0.0, tree_angles.0);
@@ -105,16 +94,25 @@ impl Paving {
         config
     }
 
-    /// This method takes a configuration with two trees and returns a configuration
-    /// with a line of trees paved from the pattern configuration forming a line
-    pub fn pave_line(&mut self, pattern_config: &Configuration)  {
+    /// Build a horizontal line of repeated `pattern_config` elements and write into `config`.
+    ///
+    /// The destination `config` is modified in-place (trees are appended/overwritten depending on its prior state).
+    ///  This method uses the internal `tree_buffer` to compute
+    /// pattern spacing and delegates to `get_rectangle` for the actual placement.
+    ///
+    /// # Arguments
+    /// - `pattern_config`: two-tree pattern to repeat
+    /// - `config`: destination `Configuration` modified in-place
+    /// 
+    pub fn pave_line(&mut self, pattern_config: &Configuration, config: &mut Configuration)  {
         
-        Self::get_rectangle(
+        let mut ws = crate::prelude::get_workspace(self.nb_trees).lock().unwrap();
+        self.get_rectangle(
             1,
             self.nb_trees / 2,
             pattern_config,
-            &mut self.pool.tree_buffer,
-            &mut self.pool.config_buffer,
+            &mut ws.tree_buffer,
+            config,
             PRECISION,
         );
     }
@@ -185,7 +183,10 @@ impl Paving {
         precision: usize,
         border: Border,
     ) {
-        self.pool.tree_buffer.clear();
+        {
+            let mut ws = crate::prelude::get_workspace(self.nb_trees).lock().unwrap();
+            ws.tree_buffer.clear();
+        }
 
         match border {
             Border::Bottom => {
@@ -241,16 +242,19 @@ impl Paving {
         squeeze_positive: bool,
         internal_positive: bool,
     ) {
+        // Use the shared workspace tree buffer
+        let mut ws = crate::prelude::get_workspace(self.nb_trees).lock().unwrap();
+        let row_buf = &mut ws.tree_buffer;
         // Build row or column
         if build_horizontal {
             let inter_pattern_dx = Self::squeeze(pattern_config, pattern_config, true, false, precision);
-            Self::build_row(nb_cols, inter_pattern_dx, pattern_config, &mut self.pool.tree_buffer);
+            Self::build_row(nb_cols, inter_pattern_dx, pattern_config, row_buf);
         } else {
             let inter_pattern_dy = Self::squeeze(pattern_config, pattern_config, false, false, precision);
-            Self::build_column(nb_rows, inter_pattern_dy, pattern_config, &mut self.pool.tree_buffer);
+            Self::build_column(nb_rows, inter_pattern_dy, pattern_config, row_buf);
         }
-        
-        let line_config = Configuration::new(self.pool.tree_buffer.clone());
+
+        let line_config = Configuration::new(row_buf.clone());
 
         // Align along the perpendicular axis
         let (offset_x, offset_y) = if align_x {
@@ -279,7 +283,10 @@ impl Paving {
                 break;
             }
 
-            for tree in self.pool.tree_buffer.iter() {
+            for tree in row_buf.iter() {
+                if config.forest.len() >= self.nb_trees {
+                    break;
+                }
                 let mut new_tree = tree.clone();
                 if build_horizontal {
                     // Horizontal build: stack vertically
@@ -291,6 +298,10 @@ impl Paving {
                     new_tree.center_y += offset_y;
                 }
                 config.forest.push(new_tree);
+            }
+
+            if config.forest.len() >= self.nb_trees {
+                break;
             }
         }
     }
@@ -311,8 +322,8 @@ impl Paving {
             border,
         );
 
-        self.pool.config_buffer.clear();
-        self.pool.tree_buffer.clear();
+        let mut ws = crate::prelude::get_workspace(self.nb_trees).lock().unwrap();
+        ws.tree_buffer.clear();
         
 
         self.complete_split(
@@ -326,17 +337,19 @@ impl Paving {
 
     }
     
-    /// Find the best grid layout (cols x rows) to make the most square-like shape
-    /// 
+    /// Choose `cols` and `rows` to make a layout as close to square as possible.
+    ///
+    /// This routine scans candidate column counts and returns the `(cols, rows)` pair whose
+    /// total width/height ratio is closest to 1.0. It is a pure function and does not modify
+    /// any inputs.
+    ///
     /// # Arguments
-    /// 
-    /// * `nb_configs` - Total number of two-tree configurations to place
-    /// * `config_width` - Width of one two-tree configuration
-    /// * `config_height` - Height of one two-tree configuration
+    /// - `nb_configs`: number of two-tree patterns to arrange
+    /// - `config_width`: width of one pattern
+    /// - `config_height`: height of one pattern
     ///
     /// # Returns
-    ///
-    /// * `(cols, rows)` - The number of columns and rows that make the most square shape
+    /// - `(cols, rows)` chosen to approximate a square layout
     fn find_best_square_grid_layout(nb_configs: usize, config_width: f64, config_height: f64) -> (usize, usize) {
         let mut best_cols = 1;
         let mut best_rows = nb_configs;
@@ -363,14 +376,16 @@ impl Paving {
     }
 
 
-    /// This method takes a configuration with two trees and returns a vector of configurations
-    /// with the two trees paving a rectangle
+    /// Create a near-square tiling of `pattern_config` and write the result into `config`.
+    ///
+    /// The method estimates the per-pattern dimensions, selects an approximately square grid
+    /// for `self.nb_trees / 2` two-tree patterns, and fills `config` in-place.
     ///
     /// # Arguments
+    /// - `pattern_config`: two-tree pattern to tile
+    /// - `config`: destination `Configuration` modified in-place
     ///
-    /// * `nb_trees` - The number of trees to pave a rectangle
-    ///
-    pub fn pave_optimal_square(&mut self, pattern_config: &Configuration) {
+    pub fn pave_optimal_square(&mut self, pattern_config: &Configuration, config: &mut Configuration) {
         // Calculate the dimensions of the two-trees pattern
         let (two_tree_pattern_width, two_tree_pattern_height) 
             = self.estimate_pattern_dimensions(pattern_config);
@@ -386,81 +401,95 @@ impl Paving {
         );
         
         // Build the configuration with the optimal layout
-        self.pave_rectangle(best_cols, best_rows, pattern_config);
+        self.pave_rectangle(best_cols, best_rows, pattern_config, config);
     }
 
-    /// This method paves a rectangle with given number of columns and rows
-    /// using the two-trees configuration
-    /// 
-    /// # Arguments
-    /// * `nb_cols`
-    /// * `nb_rows`
+    /// Tile `pattern_config` into a rectangle of `nb_cols` by `nb_rows` patterns.
     ///
-    pub fn pave_rectangle(&mut self, nb_cols: usize, nb_rows: usize, pattern_config: &Configuration) {
-        self.pool.config_buffer.clear();
-        self.pool.tree_buffer.clear();
+    /// `config` is cleared then filled in-place with the tiled trees. Spacing is
+    /// computed via `squeeze` to avoid collisions between adjacent pattern copies.
+    ///
+    /// # Arguments
+    /// - `nb_cols`: number of pattern columns
+    /// - `nb_rows`: number of pattern rows
+    /// - `pattern_config`: pattern to repeat
+    /// - `config`: destination modified in-place
+    ///
+    pub fn pave_rectangle(
+        &mut self, nb_cols: usize, nb_rows: usize, pattern_config: &Configuration, config: &mut Configuration
+    ) {
+        let mut ws = crate::prelude::get_workspace(self.nb_trees).lock().unwrap();
+        ws.tree_buffer.clear();
         
-        Self::get_rectangle(
+        self.get_rectangle(
             nb_cols,
             nb_rows,
             pattern_config,
-            &mut self.pool.tree_buffer,
-            &mut self.pool.config_buffer,
+            &mut ws.tree_buffer,
+            config,
             PRECISION,
         );
     }
 
-    /// Estimates the dimensions of the pattern formed by the two-trees configuration
-    /// when stacked 
-    /// 
+    /// Estimate the per-pattern width and height by tiling a small grid and measuring it.
+    ///
+    /// This helper fills `config` by calling `pave_rectangle(PRECISION, PRECISION, ...)`
+    /// and then returns the measured width/height divided by `PRECISION`. `config` is
+    /// modified in-place during the estimation.
+    ///
     /// # Returns
-    ///* `(pattern_width, pattern_height)` - The estimated width and height of the pattern
+    /// - `(pattern_width, pattern_height)` estimated for a single two-tree pattern
     fn estimate_pattern_dimensions(&mut self, pattern_config: &Configuration) -> (f64, f64) {
+        let mut ws = crate::prelude::get_workspace(self.nb_trees).lock().unwrap();
+        let config_buffer = &mut ws.config_buffer;
 
-        self.pave_rectangle(PRECISION, PRECISION, pattern_config);
+        self.pave_rectangle(PRECISION, PRECISION, pattern_config, config_buffer);
         
-        let (width, height) = self.pool.config_buffer.bounding_box_dimensions();
-
+        let (width, height) = config_buffer.bounding_box_dimensions();
         let pattern_width = width / PRECISION as f64;
         let pattern_height = height / PRECISION as f64;
         (pattern_width, pattern_height)
     }
     
-    /// Modifies the configuration to contain a line of trees from the configuration of two trees
-    /// Expects a clear configuration and row_config vector
+    /// Build a single row composed of `nb_cols` copies of `pattern_config`.
+    ///
+    /// `row_paving` is cleared and then filled with the row trees. Each copy of the pattern
+    /// is shifted by `dx * i` in X for column index `i`. Caller-provided `row_paving` is
+    /// modified in-place.
     ///
     /// # Arguments
-    ///
-    /// * `nb_configs` - The number of two trees configurations in the line
-    /// * `dx` - The horizontal displacement between two trees configurations
-    /// * `pattern_config` - The configuration of two trees
-    /// * `row_config` - We also create a line of trees to use it latter
+    /// - `nb_cols`: number of pattern copies in the row
+    /// - `dx`: horizontal offset between adjacent patterns
+    /// - `pattern_config`: source two-tree pattern
+    /// - `row_paving`: destination vector modified in-place
     fn build_row(
         nb_cols: usize,
         dx: f64,
         pattern_config: &Configuration,
-        row_config: &mut Vec<ChristmasTree>,
+        row_paving: &mut Vec<ChristmasTree>,
     ) {
 
-        row_config.clear();
+        row_paving.clear();
 
         for i in 0..nb_cols {
             for tree in pattern_config.forest.clone() {
                 let mut new_tree = tree;
                 new_tree.center_x += dx * i as f64;
-                row_config.push(new_tree);
+                row_paving.push(new_tree);
             }
         }
     }
 
-    /// Modifies the configuration to contain a column of trees from the configuration of pattern
+    /// Build a single column composed of `nb_rows` copies of `pattern_config`.
+    ///
+    /// `col_config` is appended with shifted copies of the pattern; each copy is shifted by
+    /// `dy * i` in Y for row index `i`. Caller-provided `col_config` is modified in-place.
     ///
     /// # Arguments
-    ///
-    /// * `nb_rows` - The number of pattern configurations in the column
-    /// * `dy` - The vertical displacement between pattern configurations
-    /// * `pattern_config` - The configuration of the pattern
-    /// * `col_config` - The column buffer to fill
+    /// - `nb_rows`: number of pattern copies in the column
+    /// - `dy`: vertical offset between adjacent patterns
+    /// - `pattern_config`: source two-tree pattern
+    /// - `col_config`: destination vector modified in-place
     fn build_column(
         nb_rows: usize,
         dy: f64,
@@ -476,49 +505,62 @@ impl Paving {
         }
     }
 
-    /// Modifies the configuration to contain a rectangle of trees from the line configuration
-    /// Expects a configuration a clear configuration and a row_config vector
-    /// 
-    /// # Arguments
-    /// * `nb_cols` - The number of columns to stack
-    /// * `nb_rows` - The number of rows to stack
-    /// * `pattern_config` - The configuration of two trees
-    /// * `row_config` - The line of trees to stack
-    /// * `config` - The configuration to modify
-    /// * `precision` - The power of 10 to use for the precision of the displacement
+    /// Tile a rectangle by repeating a precomputed row of trees and stacking rows.
     ///
+    /// `row_paving` and `config` are cleared and filled in-place. The function computes the
+    /// per-pattern horizontal spacing (`dx`) then creates the first row; it then computes the
+    /// inter-row vertical spacing (`dy`) and appends subsequent rows. Spacing uses `precision`
+    /// to refine distances so that adjacent patterns do not collide.
+    ///
+    /// # Arguments
+    /// - `nb_cols`: number of pattern columns
+    /// - `nb_rows`: number of pattern rows
+    /// - `pattern_config`: source two-tree pattern
+    /// - `row_paving`: working buffer modified in-place
+    /// - `config`: destination `Configuration` modified in-place
+    /// - `precision`: refinement steps for spacing computation
     fn get_rectangle(
+        &self,
         nb_cols: usize,
         nb_rows: usize,
         pattern_config: &Configuration,
-        row_config: &mut Vec<ChristmasTree>,
+        row_paving: &mut Vec<ChristmasTree>,
         config: &mut Configuration,
         precision: usize,
     ) {
-        row_config.clear();
+        row_paving.clear();
         config.clear();
 
         let dx = Self::squeeze(pattern_config, pattern_config, true, false, precision); // Right Squeeze
-        Self::build_row(nb_cols, dx, pattern_config, row_config);
-
-        // Add the row to the configuration
-        config.forest.extend_from_slice(&row_config[..]);
+        Self::build_row(nb_cols, dx, pattern_config, row_paving);
+        // Add the row to the configuration (guarded so we never exceed `self.nb_trees`)
+        for tree in row_paving.iter() {
+            if config.forest.len() >= self.nb_trees {
+                break;
+            }
+            config.forest.push(tree.clone());
+        }
         config.rebuild_rtree();
 
-        // At this point, config contains one row of trees
-        let dy = Self::squeeze(config, config, false, false, precision); // Top Squeeze (Stack Up or Down?) 
-        // Original _compute_dy was Top Squeeze (Start+, Move-). Returned +spacing.
-        // build_column/row used +spacing.
-        // So Stacks Up/Right.
-        // My squeeze returns +spacing for Right/Up squeezes (Wait, squeeze returns SIGNED shift).
-        // Right Squeeze (Move Left/-) -> Starts at +100. Ends at +10. Returns +10.
-        // So `dx` is +10. `build_row` adds dx*i. So stacks Right. Correct.
-        // Top Squeeze (Move Down/-) -> Starts at +100. Ends at +10. Returns +10.
-        // dy is +10. Stacks Up. Correct.
+        // If we've already reached capacity, stop early
+        if config.forest.len() >= self.nb_trees {
+            return;
+        }
+
+        // We can stop here if only one row
+        if nb_rows == 1 {
+            return;
+        }
+
+        // At this point, config contains one row of trees we calculate dy to stack rows
+        let dy = Self::squeeze(config, config, false, false, precision); 
 
         // Now stack the rows, skipping the first row already added
-        for i in 1..nb_rows {
-            for tree in row_config.iter() {
+        'rows: for i in 1..nb_rows {
+            for tree in row_paving.iter() {
+                if config.forest.len() >= self.nb_trees {
+                    break 'rows;
+                }
                 let mut new_tree = tree.clone();
                 new_tree.center_y += dy * i as f64;
                 config.forest.push(new_tree);
@@ -528,17 +570,23 @@ impl Paving {
         config.rebuild_rtree();
     }
 
-    /// Computes the horizontal displacement between two configurations
+    /// Compute the minimal translation to bring `moving_config` adjacent to `base_config`.
+    ///
+    /// This function makes a cloned copy of `moving_config` and translates that copy towards
+    /// `base_config` along the selected axis until further movement would cause a collision.
+    /// The movement direction is controlled by `positive_direction` and the final value is
+    /// refined with `precision` decimal steps. The inputs themselves are not mutated; the
+    /// function returns the computed translation (shift) that was applied to the copy.
     ///
     /// # Arguments
-    /// * `base_config` - The base configuration (stationary)
-    /// * `moving_config` - The moving configuration to squeeze against the base
-    /// * `axis_x` - true for X-axis, false for Y-axis
-    /// * `direction` - true to move towards +Inf (Right/Up), false to move towards -Inf (Left/Down)
-    /// * `precision` - The power of 10 to use for the precision of the displacement
+    /// - `base_config`: stationary configuration used as reference
+    /// - `moving_config`: configuration that will be translated (a clone is tested)
+    /// - `axis_x`: true => move along X axis, false => move along Y axis
+    /// - `positive_direction`: true => move towards +Inf (right/up), false => towards -Inf (left/down)
+    /// - `precision`: number of decimal refinement iterations
+    ///
     /// # Returns
-    /// * `f64` - The computed displacement
-    /// 
+    /// - `f64`: translation (shift) applied to `moving_config` along the chosen axis
     fn squeeze(
         base_config: &Configuration,
         moving_config: &Configuration,

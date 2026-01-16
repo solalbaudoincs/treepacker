@@ -1,10 +1,9 @@
-use crate::eval::{Evaluator};
-use crate::prelude::Configuration;
+use crate::prelude::*;
+use crate::eval::Evaluator;
 use crate::utils::{Paving, PRECISION};
-use crate::optimizer::objectives::Objective;
+use crate::optimizer::Objective;
 use crate::log_info;
 
-#[derive(Clone)]
 pub struct TwoTreeLineObjective {
     pub nb_trees: usize,
 }
@@ -18,6 +17,7 @@ impl TwoTreeLineObjective {
 
     fn _evaluate<E: Evaluator>(&self, tree_angle: f64, dy: f64) -> f64 {
         // 1. Create the two trees configuration
+        let mut workspace = get_workspace(self.nb_trees).lock().unwrap();
         
         let config = Paving::
             create_initial_pattern_config((tree_angle, tree_angle + 180.0), dy, PRECISION);
@@ -26,13 +26,11 @@ impl TwoTreeLineObjective {
         let mut paving = Paving::
             new(self.nb_trees, PRECISION);
         
-        paving.pave_line(&config);
+        paving.pave_line(&config, &mut workspace.config_buffer);
 
-        let line = paving.pool.tree_buffer;
-        let mut config = Configuration::new(line.clone());
 
         // 4. Get the score
-        let score = E::evaluate(&mut config);
+        let score = E::evaluate(&mut workspace.config_buffer);
         log_info!("score : {}", score);
 
         score
@@ -40,7 +38,7 @@ impl TwoTreeLineObjective {
 }
 
 impl Objective<Vec<f64>> for TwoTreeLineObjective {
-    fn evaluate<E: Evaluator>(&mut self, params: Vec<f64>) -> f64 {
+    fn evaluate<E: Evaluator>(&self, params: Vec<f64>) -> f64 {
         if params.len() != 2 {
             panic!("TwoTreeLineObjective expects exactly 2 parameters (tree_angle, dy) got {}", params.len());
         }
@@ -50,7 +48,6 @@ impl Objective<Vec<f64>> for TwoTreeLineObjective {
 
 /// Objective for optimizing two-trees configuration for a given rectangle dimensions,
 /// the dimension is given as in number of trees along width and height.
-#[derive(Clone)]
 pub struct SymTwoTreeLayoutObjective {
     pub nb_trees: usize,
     pub rectangle_dimensions: (usize, usize),
@@ -65,7 +62,7 @@ impl SymTwoTreeLayoutObjective {
         Self {
             nb_trees: rectangle_dimensions.0 * rectangle_dimensions.1,
             rectangle_dimensions,
-            pattern_dimensions_precision: pattern_dimensions_precision,
+            pattern_dimensions_precision,
         }
     }
 
@@ -80,14 +77,14 @@ impl SymTwoTreeLayoutObjective {
         let mut paving = Paving::
             new(self.nb_trees, PRECISION);
         
-        paving.pave_rectangle(
-            self.rectangle_dimensions.0, self.rectangle_dimensions.1, &config
-        );
+        let mut workspace = get_workspace(self.nb_trees).lock().unwrap();
         
-        // 4. Get the score
-        let mut rectangle_config = paving.pool.config_buffer;
+        paving.pave_rectangle(
+            self.rectangle_dimensions.0, self.rectangle_dimensions.1, &config, &mut workspace.config_buffer
+        );
 
-        let score = E::evaluate(&mut rectangle_config);
+        // 4. Get the score
+        let score = E::evaluate(&mut workspace.config_buffer);
 
         score
     }
@@ -96,7 +93,7 @@ impl SymTwoTreeLayoutObjective {
 
 impl Objective<Vec<f64>> for SymTwoTreeLayoutObjective {
 
-    fn evaluate<E: Evaluator>(&mut self, params: Vec<f64>) -> f64 {
+    fn evaluate<E: Evaluator>(&self, params: Vec<f64>) -> f64 {
         if params.len() != 2 {
             panic!("SymTwoTreeLayoutObjective expects exactly 2 parameters (tree_angle, dy) got {}", params.len());
         }
@@ -106,7 +103,6 @@ impl Objective<Vec<f64>> for SymTwoTreeLayoutObjective {
 
 /// Objective for optimizing two-trees configuration for a given rectangle dimensions,
 /// the dimension is given as in number of trees along width and height.
-#[derive(Clone)]
 pub struct ASymTwoTreeLayoutObjective {
     pub nb_trees: usize,
     pub rectangle_dimensions: (usize, usize),
@@ -121,7 +117,7 @@ impl ASymTwoTreeLayoutObjective {
         Self {
             nb_trees: rectangle_dimensions.0 * rectangle_dimensions.1,
             rectangle_dimensions,
-            pattern_dimensions_precision: pattern_dimensions_precision,
+            pattern_dimensions_precision,
         }
     }
 
@@ -135,15 +131,13 @@ impl ASymTwoTreeLayoutObjective {
         let mut paving = Paving::
             new(self.nb_trees, PRECISION);
         
-        paving.pave_rectangle(
-            self.rectangle_dimensions.0, self.rectangle_dimensions.1, &config
-        );
+        let mut workspace = get_workspace(self.nb_trees).lock().unwrap();
         
-        // 4. Get the score
-        let mut rectangle_config = paving.pool.config_buffer;
+        paving.pave_rectangle(
+            self.rectangle_dimensions.0, self.rectangle_dimensions.1, &config, &mut workspace.config_buffer
+        );
 
-        let score = E::evaluate(&mut rectangle_config);
-
+        let score = E::evaluate(&mut workspace.config_buffer);
         score
     }
 
@@ -151,7 +145,7 @@ impl ASymTwoTreeLayoutObjective {
 
 impl Objective<Vec<f64>> for ASymTwoTreeLayoutObjective {
 
-    fn evaluate<E: Evaluator>(&mut self, params: Vec<f64>) -> f64 {
+    fn evaluate<E: Evaluator>(&self, params: Vec<f64>) -> f64 {
         if params.len() != 3 {
             panic!("ASymTwoTreeLayoutObjective expects exactly 3 parameters (tree_angle, dy) got {}", params.len());
         }

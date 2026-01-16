@@ -4557,6 +4557,7 @@ dependencies = [
  "egobox-ego",
  "egui",
  "egui_plot",
+ "fastrand",
  "geo",
  "indicatif",
  "ndarray",

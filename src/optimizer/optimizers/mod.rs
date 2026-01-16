@@ -8,21 +8,15 @@ mod simplex;
 pub use simplex::SimplexOptimizer;
 
 use crate::eval::Evaluator;
-use crate::prelude::{Configuration};
-use crate::utils::Border;
-
-pub trait Optimizer {
+use crate::optimizer::objectives::Objective;
+pub trait Optimizer<P> {
     // An optimizer takes a parameter space and an objective, and returns the best parameters found
-    fn optimize<E>(
+    fn optimize<E, Obj>(
         &self, 
-        ranges: &[(f64, f64)],
-    ) -> (Vec<f64>, f64)
+        ranges: &[(P, P)],
+        objective: &Obj
+    ) -> (Vec<P>, f64)
     where
-        E: Evaluator;
-}
-
-pub trait ImprovementOptimizer {
-    fn set_nb_trees_to_add(&mut self, nb: usize);
-    fn set_base_configuration(&mut self, config: &Configuration);
-    fn get_border(&self) -> Border;
+        E: Evaluator,
+        Obj: Objective<Vec<P>>;
 }

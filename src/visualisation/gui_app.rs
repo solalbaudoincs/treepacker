@@ -2,7 +2,7 @@ use eframe::egui;
 use egui_plot::{Line, Plot, PlotPoints, Polygon};
 use std::sync::mpsc::Receiver;
 use crate::collision_motor::christmas_tree::TreeWrapper;
-use crate::live::LiveMessage;
+use crate::prelude::LiveMessage;
 
 pub struct TreePackerApp {
     best_config: Option<Vec<TreeWrapper>>,

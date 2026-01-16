@@ -1,14 +1,12 @@
 use argmin::core::{CostFunction, Error, Executor};
 use argmin::solver::neldermead::NelderMead;
 
-use crate::optimizer::optimizers::{ImprovementOptimizer, Optimizer};
-use crate::optimizer::objectives::{Objective, ImprovementObjective};
+use crate::optimizer::optimizers::Optimizer;
+use crate::optimizer::objectives::Objective;
 use crate::eval::Evaluator;
-use crate::prelude::Configuration;
 
 
-pub struct SimplexOptimizer<Obj> {
-    pub objective: Obj,
+pub struct SimplexOptimizer {
     pub max_iterations: u64,
     pub precision: usize,
     pub alpha: f64,
@@ -18,9 +16,8 @@ pub struct SimplexOptimizer<Obj> {
     pub sd_tol: f64,
 }
 
-impl<Obj: Objective<Vec<f64>> + Clone> SimplexOptimizer<Obj> {
+impl SimplexOptimizer {
     pub fn new(
-        objective: Obj,
         max_iterations: u64,
         precision: usize,
         alpha: f64,
@@ -30,7 +27,6 @@ impl<Obj: Objective<Vec<f64>> + Clone> SimplexOptimizer<Obj> {
         sd_tol: f64,
     ) -> Self {
         Self {
-            objective,
             max_iterations,
             precision,
             alpha,
@@ -51,15 +47,17 @@ impl<Obj: Objective<Vec<f64>> + Clone> SimplexOptimizer<Obj> {
     /// # Returns
     ///
     /// A tuple containing `(best_params, best_cost)`.
-    fn optimize_internal<E>(
+    fn optimize_internal<E, Obj>(
         &self,
         ranges: &[(f64, f64)],
+        objective: & Obj,
     ) -> (Vec<f64>, f64)
     where
         E: Evaluator,
+        Obj: Objective<Vec<f64>>,
     {
         // Wrap the objective in a RefCell for interior mutability
-        let problem = SimplexProblem::<Obj, E>::new(self.objective.clone());
+        let problem = SimplexProblem::<Obj, E>::new(objective);
 
         // Initial guess: center of the search space
         let init_params: Vec<f64> = ranges.iter()
@@ -96,69 +94,54 @@ impl<Obj: Objective<Vec<f64>> + Clone> SimplexOptimizer<Obj> {
     }
 }
 
-impl<Obj: Objective<Vec<f64>> + Clone> Optimizer for SimplexOptimizer<Obj> {
-    fn optimize<E>(
+impl Optimizer<f64> for SimplexOptimizer {
+    fn optimize<E, Obj>(
         &self,
         ranges: &[(f64, f64)],
+        objective: &Obj,
     ) -> (Vec<f64>, f64)
     where
         E: Evaluator,
+        Obj: Objective<Vec<f64>>,
     {
-        self.optimize_internal::<E>(
+        self.optimize_internal::<E, Obj>(
             ranges,
+            objective,
         )
     }
 }
 
-// Wrapper struct to make the objective compatible with argmin
-use std::marker::PhantomData;
 
-struct SimplexProblem<O, E>
+struct SimplexProblem<'a, O, E>
 where
     O: Objective<Vec<f64>>,
 {
-    objective: O,
-    _phantom: PhantomData<E>,
+    objective: &'a O,
+    phantom: std::marker::PhantomData<E>,
 }
 
-impl<O, E> SimplexProblem<O, E>
+impl<'a, O, E> SimplexProblem<'a, O, E>
 where
-    O: Objective<Vec<f64>> + Clone,
+    O: Objective<Vec<f64>>,
 {
-    fn new(objective: O) -> Self {
+    fn new(objective: &'a O) -> Self {
         Self { 
             objective,
-            _phantom: PhantomData,
+            phantom: std::marker::PhantomData,
         }
     }
 }
 
-impl<O, E> CostFunction for SimplexProblem<O, E>
+impl<'a, O, E> CostFunction for SimplexProblem<'a, O, E>
 where
-    O: Objective<Vec<f64>> + Clone,
+    O: Objective<Vec<f64>>,
     E: Evaluator,
 {
     type Param = Vec<f64>;
     type Output = f64;
 
     fn cost(&self, params: &Self::Param) -> Result<Self::Output, Error> {
-        let mut obj = self.objective.clone();
-        let result = obj.evaluate::<E>(params.clone());
+        let result = self.objective.evaluate::<E>(params.clone());
         Ok(result)
     }
 }
-
-impl<Obj> ImprovementOptimizer for SimplexOptimizer<Obj> 
-where
-    Obj: ImprovementObjective,
-{
-    fn set_nb_trees_to_add(&mut self, nb: usize) {
-        self.objective.set_nb_trees_to_add(nb);
-    }
-    fn set_base_configuration(&mut self, config: &Configuration) {
-        self.objective.set_base_configuration(config);
-    }
-    fn get_border(&self) -> crate::utils::Border {
-        self.objective.get_border()
-    }
-} 

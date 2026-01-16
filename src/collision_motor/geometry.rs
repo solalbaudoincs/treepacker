@@ -42,7 +42,7 @@ fn segments_intersect(a1: Coord<f64>, a2: Coord<f64>, b1: Coord<f64>, b2: Coord<
     false
 }
 
-fn point_in_polygon(p: Coord<f64>, poly: &Polygon<f64>) -> bool {
+pub fn point_in_polygon(p: Coord<f64>, poly: &Polygon<f64>) -> bool {
     let ring = poly.exterior();
     let coords = &ring.0;
     if coords.len() < 3 {
