@@ -1,10 +1,9 @@
 use argmin::core::{CostFunction, Error, Executor};
 use argmin::solver::neldermead::NelderMead;
 
-use crate::optimizer::optimizers::Optimizer;
-use crate::optimizer::objectives::Objective;
 use crate::eval::Evaluator;
-
+use crate::optimizer::objectives::Objective;
+use crate::optimizer::optimizers::Optimizer;
 
 pub struct SimplexOptimizer {
     pub max_iterations: u64,
@@ -38,32 +37,17 @@ impl SimplexOptimizer {
     }
 
     /// Optimizes the provided objective over the given search space ranges.
-    ///
-    /// # Arguments
-    ///
-    /// * `ranges` - Bounds for each parameter [(min, max), ...]
-    /// * `objective` - Objective to minimize
-    ///
-    /// # Returns
-    ///
-    /// A tuple containing `(best_params, best_cost)`.
-    fn optimize_internal<E, Obj>(
-        &self,
-        ranges: &[(f64, f64)],
-        objective: & Obj,
-    ) -> (Vec<f64>, f64)
+    fn optimize_internal<E, Obj>(&self, ranges: &[(f64, f64)], objective: &Obj) -> (Vec<f64>, f64)
     where
         E: Evaluator,
         Obj: Objective<Vec<f64>>,
     {
-        // Wrap the objective in a RefCell for interior mutability
+        // Wrap the objective in a RefCell/Problem for interior mutability of context
         let problem = SimplexProblem::<Obj, E>::new(objective);
 
         // Initial guess: center of the search space
-        let init_params: Vec<f64> = ranges.iter()
-            .map(|(min, max)| (min + max) / 2.0)
-            .collect();
-        
+        let init_params: Vec<f64> = ranges.iter().map(|(min, max)| (min + max) / 2.0).collect();
+
         // Create initial simplex with n+1 points for n-dimensional optimization
         let mut init_simplex = vec![init_params.clone()];
         for i in 0..ranges.len() {
@@ -74,12 +58,16 @@ impl SimplexOptimizer {
 
         // Create Nelder-Mead solver with initial simplex
         let solver = NelderMead::new(init_simplex)
-            .with_alpha(self.alpha).expect("Failed to create NelderMead optimizer")
-            .with_gamma(self.gamma).expect("Failed to create NelderMead optimizer")
-            .with_sigma(self.sigma).expect("Failed to create NelderMead solver")
-            .with_rho(self.rho).expect("Failed to create NelderMead solver")
-            .with_sd_tolerance(self.sd_tol).expect("Failed to create NelderMead solver");
-
+            .with_alpha(self.alpha)
+            .expect("Failed to create NelderMead optimizer")
+            .with_gamma(self.gamma)
+            .expect("Failed to create NelderMead optimizer")
+            .with_sigma(self.sigma)
+            .expect("Failed to create NelderMead solver")
+            .with_rho(self.rho)
+            .expect("Failed to create NelderMead solver")
+            .with_sd_tolerance(self.sd_tol)
+            .expect("Failed to create NelderMead solver");
 
         // Run optimization
         let result = Executor::new(problem, solver)
@@ -95,22 +83,16 @@ impl SimplexOptimizer {
 }
 
 impl Optimizer<f64> for SimplexOptimizer {
-    fn optimize<E, Obj>(
-        &self,
-        ranges: &[(f64, f64)],
-        objective: &Obj,
-    ) -> (Vec<f64>, f64)
+    fn optimize<E, Obj>(&self, ranges: &[(f64, f64)], objective: &Obj) -> (Vec<f64>, f64)
     where
         E: Evaluator,
         Obj: Objective<Vec<f64>>,
     {
-        self.optimize_internal::<E, Obj>(
-            ranges,
-            objective,
-        )
+        self.optimize_internal::<E, Obj>(ranges, objective)
     }
 }
 
+use std::cell::RefCell;
 
 struct SimplexProblem<'a, O, E>
 where
@@ -118,6 +100,7 @@ where
 {
     objective: &'a O,
     phantom: std::marker::PhantomData<E>,
+    ctx: RefCell<O::Context>, // Changed from Configuration to O::Context
 }
 
 impl<'a, O, E> SimplexProblem<'a, O, E>
@@ -125,9 +108,10 @@ where
     O: Objective<Vec<f64>>,
 {
     fn new(objective: &'a O) -> Self {
-        Self { 
+        Self {
             objective,
             phantom: std::marker::PhantomData,
+            ctx: RefCell::new(O::Context::default()),
         }
     }
 }
@@ -141,7 +125,8 @@ where
     type Output = f64;
 
     fn cost(&self, params: &Self::Param) -> Result<Self::Output, Error> {
-        let result = self.objective.evaluate::<E>(params.clone());
+        let mut ctx = self.ctx.borrow_mut();
+        let result = self.objective.evaluate::<E>(params.clone(), &mut ctx);
         Ok(result)
     }
 }

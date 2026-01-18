@@ -1,7 +1,7 @@
-use crate::prelude::*;
 use crate::eval::Evaluator;
-use crate::utils::Paving;
 use crate::optimizer::objectives::Objective;
+use crate::prelude::*;
+use crate::utils::Paving;
 
 #[derive(Clone)]
 pub struct SingleTreeLineObjective {
@@ -17,33 +17,37 @@ impl SingleTreeLineObjective {
         }
     }
 
-    
-    fn _evaluate<E: Evaluator>(&self, tree_angle: f64) -> f64 {
+    fn _evaluate<E: Evaluator>(
+        &self,
+        tree_angle: f64,
+        ctx: &mut Configuration,
+        tree_buffer: &mut Vec<ChristmasTree>,
+    ) -> f64 {
         // 1. Create the two trees configuration
-        
-        let config = Configuration::new(
-            vec![ChristmasTree::new(0.0, 0.0, tree_angle)]
-            );
+
+        let config = Configuration::new(vec![ChristmasTree::new(0.0, 0.0, tree_angle)]);
 
         // 3. Create Paving and solve
-        let mut paving = Paving::
-            new(self.nb_trees, self.precision);
+        let mut paving = Paving::new(self.nb_trees, self.precision);
 
-        let mut workspace = get_workspace(self.nb_trees).lock().unwrap();
-        
-        paving.pave_line(&config, &mut workspace.config_buffer);
+        paving.pave_line(&config, ctx, tree_buffer);
 
-        let score = E::evaluate(&mut workspace.config_buffer);
-
+        let score = E::evaluate(ctx);
         score
     }
 }
 
 impl Objective<Vec<f64>> for SingleTreeLineObjective {
-    fn evaluate<E: Evaluator>(&self, params: Vec<f64>) -> f64 {
+    type Context = (Configuration, Vec<ChristmasTree>);
+
+    fn evaluate<E: Evaluator>(&self, params: Vec<f64>, ctx: &mut Self::Context) -> f64 {
+        let (config, buffer) = ctx;
         if params.len() != 1 {
-            panic!("SingleTreeLineObjective expects exactly 1 parameter (tree_angle), got {}", params.len());
+            panic!(
+                "SingleTreeLineObjective expects exactly 1 parameter (tree_angle), got {}",
+                params.len()
+            );
         }
-        self._evaluate::<E>(params[0])
+        self._evaluate::<E>(params[0], config, buffer)
     }
 }

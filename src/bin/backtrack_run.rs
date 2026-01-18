@@ -1,17 +1,17 @@
-use treepacker::eval::{ScoreEvaluator};
-use treepacker::utils::{Paving, PRECISION};
+use treepacker::eval::ScoreEvaluator;
 use treepacker::optimizer::backtrack::BacktrackingSolver;
+use treepacker::prelude::{ANGLE_RANGE, DY_RANGE};
 
-#[cfg(feature = "gui")]
-use treepacker::visualisation::TreePackerApp;
-#[cfg(feature = "gui")]
-use treepacker::live::LiveMessage;
 #[cfg(feature = "gui")]
 use eframe::NativeOptions;
 #[cfg(feature = "gui")]
 use std::sync::mpsc;
 #[cfg(feature = "gui")]
 use std::thread;
+#[cfg(feature = "gui")]
+use treepacker::prelude::LiveMessage;
+#[cfg(feature = "gui")]
+use treepacker::visualisation::TreePackerApp;
 
 fn main() {
     treepacker::utils::signal::install_ctrlc_handler();
@@ -21,30 +21,66 @@ fn main() {
     // Parameters
     let nb_trees = 65;
     let max_steps = 50;
-    let optimizer_max_iter = 1000;
+    let optimizer_max_iter = 10000;
     let seed = 42;
-    
-    // Create initial pattern configuration
-    println!("Creating initial pattern...");
-    let tree_angle = 291.50;
-    let dy = 0.0629;
+    let nb_separators = 2;
 
-    let pattern_config = Paving
-        ::create_initial_pattern_config((tree_angle, tree_angle + 180.0), dy, PRECISION);
-    
-    println!("Initial pattern has {} trees", pattern_config.forest.len());
-    
+    let ranges = vec![ANGLE_RANGE, DY_RANGE];
+    // Create initial pattern configuration
+    // println!("Creating initial pattern...");
+    // let tree_angle = 291.50;
+    // let dy = 0.0629;
+
     #[cfg(feature = "gui")]
     {
         // Always run with the GUI live view
         let (tx, rx) = mpsc::channel::<LiveMessage>();
 
-        let pattern_config_for_solver = pattern_config.clone();
         thread::spawn(move || {
-            let mut solver = BacktrackingSolver::new(nb_trees, max_steps, 1.0, optimizer_max_iter, seed);
-            solver.pre_allocate(nb_trees);
+            let mut solver =
+                BacktrackingSolver::new(nb_trees, max_steps, 1.0, optimizer_max_iter, seed);
             solver.set_live_sender(tx);
-            solver.solve::<ScoreEvaluator>(&pattern_config_for_solver, nb_trees);
+
+            // Setup
+            let inner_init = treepacker::optimizer::init::SymPatternInit::new(
+                optimizer_max_iter,
+                ranges.clone(),
+                nb_separators,
+            );
+
+            let mut init_objective =
+                treepacker::optimizer::objectives::HorizontalMultiPatternObjective::new(
+                    vec![0; nb_separators],
+                    vec![0; nb_separators],
+                    true,
+                );
+
+            // Note: We use the struct directly as BacktrackingSolver supports generic Initializer
+            // We do not wrap it in InitializerEnum unless necessary for other reasons.
+            // But previous code used InitializerEnum. wrapper::BacktrackingSolver expects I: Initializer.
+            // SymPatternInit implements Initializer.
+            let mut initializer = inner_init;
+
+            // Insertion: "Exact Insert" -> IrregularInsertion with ExactSolution
+            // ExactSolution needs the total number of trees
+            let insert_objective =
+                treepacker::optimizer::objectives::ExactSolution::new(nb_trees, 10000, 1.0);
+
+            let optimizer =
+                treepacker::optimizer::optimizers::CmaesOptimizer::new(optimizer_max_iter);
+
+            let mut strategy =
+                treepacker::optimizer::insertion::irregular_insertion::IrregularInsertion {
+                    optimizer,
+                };
+
+            solver.run::<ScoreEvaluator, _, _, _, _>(
+                &mut initializer,
+                &mut init_objective,
+                &insert_objective,
+                &mut strategy,
+                nb_trees,
+            );
         });
 
         let native_options = NativeOptions::default();
@@ -58,8 +94,39 @@ fn main() {
     #[cfg(not(feature = "gui"))]
     {
         println!("Running without GUI...");
-        let mut solver = BacktrackingSolver::new(nb_trees, max_steps, 1.0, optimizer_max_iter, seed);
-        solver.pre_allocate(nb_trees);
-        solver.solve::<ScoreEvaluator>(&pattern_config, nb_trees);
+        let mut solver =
+            BacktrackingSolver::new(nb_trees, max_steps, 1.0, optimizer_max_iter, seed);
+
+        // Setup
+        let inner_init = treepacker::optimizer::init::SymPatternInit::new(
+            optimizer_max_iter,
+            ranges.clone(),
+            nb_separators,
+        );
+
+        let mut init_objective =
+            treepacker::optimizer::objectives::HorizontalMultiPatternObjective::new(
+                vec![0; nb_separators],
+                vec![0; nb_separators],
+                true,
+            );
+
+        let mut initializer = inner_init;
+
+        let insert_objective =
+            treepacker::optimizer::objectives::ExactSolution::new(nb_trees, 10000, 1.0);
+
+        let optimizer = treepacker::optimizer::optimizers::CmaesOptimizer::new(optimizer_max_iter);
+
+        let mut strategy =
+            treepacker::optimizer::insertion::irregular_insertion::IrregularInsertion { optimizer };
+
+        solver.run::<ScoreEvaluator, _, _, _, _>(
+            &mut initializer,
+            &mut init_objective,
+            &insert_objective,
+            &mut strategy,
+            nb_trees,
+        );
     }
 }

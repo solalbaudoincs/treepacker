@@ -30,17 +30,13 @@ impl Border {
     }
 }
 
-pub struct 
-Paving {
+pub struct Paving {
     pub nb_trees: usize,
     pub precision: usize,
 }
 
 impl Paving {
-    pub fn new(
-        nb_trees: usize,
-        precision: usize,
-    ) -> Self {
+    pub fn new(nb_trees: usize, precision: usize) -> Self {
         Self {
             nb_trees,
             precision,
@@ -62,22 +58,26 @@ impl Paving {
     ///
     /// # Returns
     /// - `Configuration` containing the two positioned trees
-    pub fn create_initial_pattern_config(tree_angles: (f64, f64), dy: f64, precision: usize) -> Configuration {
+    pub fn create_initial_pattern_config(
+        tree_angles: (f64, f64),
+        dy: f64,
+        precision: usize,
+    ) -> Configuration {
         // Create the first tree at origin with the first angle
         let tree1 = ChristmasTree::new(0.0, 0.0, tree_angles.0);
         let mut config = Configuration::new(vec![tree1]);
-        
+
         // Create the second tree with the second angle
         // Initial placement: far enough to avoid collision
         let initial_x = TREE_RADIUS * 3.0;
         let mut tree2 = ChristmasTree::new(initial_x, dy, tree_angles.1);
-        
+
         // Squeeze logic: progressively move tree2 closer to tree1
         let mut step = 0.5;
         for _ in 0..precision {
             loop {
                 tree2.center_x -= step;
-                
+
                 if !config.has_collision_with_trees(&[tree2]) && tree2.center_x > 0.0 {
                     // Continue moving closer
                 } else {
@@ -94,24 +94,70 @@ impl Paving {
         config
     }
 
+    /// Merge multiple configurations into one by aligning and squeezing them horizontally on the right.
+    pub fn merge_configurations(
+        &mut self,
+        configs_to_merge: &[Configuration],
+        config: &mut Configuration,
+    ) {
+        // Add the first configuration directly
+        let first_config = &configs_to_merge[0];
+
+        let dx = Self::squeeze(&config, first_config, true, false, PRECISION);
+        let (_, min_y1, _, _) = config.bounding_box();
+        let (_, min_y2, _, _) = first_config.bounding_box();
+        let dy = min_y2 - min_y1;
+
+        for tree in first_config.forest.iter() {
+            let mut new_tree = tree.clone();
+            new_tree.center_x += dx;
+            new_tree.center_y += dy;
+            config.forest.push(new_tree);
+        }
+
+        for i in 0..configs_to_merge.len() - 1 {
+            let dx = Self::squeeze(
+                &configs_to_merge[i],
+                &configs_to_merge[i + 1],
+                true,
+                false,
+                PRECISION,
+            );
+            let (_, min_y1, _, _) = configs_to_merge[i].bounding_box();
+            let (_, min_y2, _, _) = config.bounding_box();
+            let dy = min_y2 - min_y1;
+
+            for tree in configs_to_merge[i + 1].forest.iter() {
+                let mut new_tree = tree.clone();
+                new_tree.center_x += dx;
+                new_tree.center_y += dy;
+                config.forest.push(new_tree);
+            }
+        }
+        config.rebuild_rtree();
+    }
+
     /// Build a horizontal line of repeated `pattern_config` elements and write into `config`.
     ///
     /// The destination `config` is modified in-place (trees are appended/overwritten depending on its prior state).
-    ///  This method uses the internal `tree_buffer` to compute
+    ///  This method uses the provided `tree_buffer` to compute
     /// pattern spacing and delegates to `get_rectangle` for the actual placement.
     ///
     /// # Arguments
     /// - `pattern_config`: two-tree pattern to repeat
     /// - `config`: destination `Configuration` modified in-place
-    /// 
-    pub fn pave_line(&mut self, pattern_config: &Configuration, config: &mut Configuration)  {
-        
-        let mut ws = crate::prelude::get_workspace(self.nb_trees).lock().unwrap();
+    /// - `tree_buffer`: scratch buffer for tree manipulation
+    pub fn pave_line(
+        &mut self,
+        pattern_config: &Configuration,
+        config: &mut Configuration,
+        tree_buffer: &mut Vec<ChristmasTree>,
+    ) {
         self.get_rectangle(
             1,
             self.nb_trees / 2,
             pattern_config,
-            &mut ws.tree_buffer,
+            tree_buffer,
             config,
             PRECISION,
         );
@@ -124,55 +170,47 @@ impl Paving {
         pattern_config: &Configuration,
         border: Border,
     ) -> (usize, usize) {
-        
         match border {
             Border::Top | Border::Bottom => {
                 // Stack patterns horizontally until we exceed config_width
                 // For n patterns: total_width = pattern_width + dx * (n-1)
                 let dx = Self::squeeze(pattern_config, pattern_config, true, false, PRECISION);
-                let (pattern_min_x, _pattern_min_y, pattern_max_x, _pattern_max_y) = pattern_config.bounding_box();
+                let (pattern_min_x, _pattern_min_y, pattern_max_x, _pattern_max_y) =
+                    pattern_config.bounding_box();
                 let pattern_width = pattern_max_x - pattern_min_x;
-                
-                // Solve: pattern_width + dx * (n-1) <= config_width
-                // dx * (n-1) <= config_width - pattern_width
-                // n-1 <= (config_width - pattern_width) / dx
-                // n <= (config_width - pattern_width) / dx + 1
-                
+
                 let max_cols = if dx > 0.0 {
-                     ((config_width - pattern_width) / dx).floor() as usize + 1
+                    ((config_width - pattern_width) / dx).floor() as usize + 1
                 } else {
                     (config_width / pattern_width).floor() as usize // Fallback if dx ~ 0 (stacking on top?)
                 };
-                
+
                 let max_cols = max_cols.min(nb_patterns).max(1);
                 let nb_rows = (nb_patterns + max_cols - 1) / max_cols; // ceil division
-                
+
                 (max_cols, nb_rows)
             }
             Border::Left | Border::Right => {
                 // Stack patterns vertically until we exceed config_height
                 // For n patterns: total_height = pattern_height + dy * (n-1)
                 let dy = Self::squeeze(pattern_config, pattern_config, false, false, PRECISION);
-                let (_pattern_min_x, pattern_min_y, _pattern_max_x, pattern_max_y) = pattern_config.bounding_box();
+                let (_pattern_min_x, pattern_min_y, _pattern_max_x, pattern_max_y) =
+                    pattern_config.bounding_box();
                 let pattern_height = pattern_max_y - pattern_min_y;
-                
-                // Solve: pattern_height + dy * (n-1) <= config_height
-                // n <= (config_height - pattern_height) / dy + 1
-                
+
                 let max_rows = if dy > 0.0 {
                     ((config_height - pattern_height) / dy).floor() as usize + 1
                 } else {
-                     (config_height / pattern_height).floor() as usize
+                    (config_height / pattern_height).floor() as usize
                 };
-                
+
                 let max_rows = max_rows.min(nb_patterns).max(1);
                 let nb_cols = (nb_patterns + max_rows - 1) / max_rows; // ceil division
-                
+
                 (nb_cols, max_rows)
             }
         }
     }
-
 
     fn complete_split(
         &mut self,
@@ -182,51 +220,69 @@ impl Paving {
         config: &mut Configuration,
         precision: usize,
         border: Border,
+        tree_buffer: &mut Vec<ChristmasTree>,
     ) {
-        {
-            let mut ws = crate::prelude::get_workspace(self.nb_trees).lock().unwrap();
-            ws.tree_buffer.clear();
-        }
+        tree_buffer.clear();
 
         match border {
             Border::Bottom => {
                 self.complete_split_impl(
-                    nb_cols, nb_rows, pattern_config, config, precision,
-                    true,   // build_horizontal (row)
-                    true,   // align_x
-                    false,  // squeeze_y_positive (move up)
-                    false,  // internal_y_positive
+                    nb_cols,
+                    nb_rows,
+                    pattern_config,
+                    config,
+                    precision,
+                    true,  // build_horizontal (row)
+                    true,  // align_x
+                    false, // squeeze_y_positive (move up)
+                    false, // internal_y_positive
+                    tree_buffer,
                 );
             }
             Border::Top => {
                 self.complete_split_impl(
-                    nb_cols, nb_rows, pattern_config, config, precision,
-                    true,   // build_horizontal (row)
-                    true,   // align_x
-                    true,   // squeeze_y_positive (move down)
-                    true,   // internal_y_positive
+                    nb_cols,
+                    nb_rows,
+                    pattern_config,
+                    config,
+                    precision,
+                    true, // build_horizontal (row)
+                    true, // align_x
+                    true, // squeeze_y_positive (move down)
+                    true, // internal_y_positive
+                    tree_buffer,
                 );
             }
             Border::Right => {
                 self.complete_split_impl(
-                    nb_cols, nb_rows, pattern_config, config, precision,
-                    false,  // build_horizontal (column)
-                    false,  // align_x (align_y instead)
-                    false,  // squeeze_x_positive (move left)
-                    false,  // internal_x_positive
+                    nb_cols,
+                    nb_rows,
+                    pattern_config,
+                    config,
+                    precision,
+                    false, // build_horizontal (column)
+                    false, // align_x (align_y instead)
+                    false, // squeeze_x_positive (move left)
+                    false, // internal_x_positive
+                    tree_buffer,
                 );
             }
             Border::Left => {
                 self.complete_split_impl(
-                    nb_cols, nb_rows, pattern_config, config, precision,
-                    false,  // build_horizontal (column)
-                    false,  // align_x (align_y instead)
-                    true,   // squeeze_x_positive (move right)
-                    true,   // internal_x_positive
+                    nb_cols,
+                    nb_rows,
+                    pattern_config,
+                    config,
+                    precision,
+                    false, // build_horizontal (column)
+                    false, // align_x (align_y instead)
+                    true,  // squeeze_x_positive (move right)
+                    true,  // internal_x_positive
+                    tree_buffer,
                 );
             }
         }
-        
+
         config.rebuild_rtree();
     }
 
@@ -241,16 +297,16 @@ impl Paving {
         align_x: bool,
         squeeze_positive: bool,
         internal_positive: bool,
+        row_buf: &mut Vec<ChristmasTree>,
     ) {
-        // Use the shared workspace tree buffer
-        let mut ws = crate::prelude::get_workspace(self.nb_trees).lock().unwrap();
-        let row_buf = &mut ws.tree_buffer;
         // Build row or column
         if build_horizontal {
-            let inter_pattern_dx = Self::squeeze(pattern_config, pattern_config, true, false, precision);
+            let inter_pattern_dx =
+                Self::squeeze(pattern_config, pattern_config, true, false, precision);
             Self::build_row(nb_cols, inter_pattern_dx, pattern_config, row_buf);
         } else {
-            let inter_pattern_dy = Self::squeeze(pattern_config, pattern_config, false, false, precision);
+            let inter_pattern_dy =
+                Self::squeeze(pattern_config, pattern_config, false, false, precision);
             Self::build_column(nb_rows, inter_pattern_dy, pattern_config, row_buf);
         }
 
@@ -269,16 +325,27 @@ impl Paving {
 
         // Squeeze along the main axis
         let squeeze_axis_x = !build_horizontal;
-        let config_offset = Self::squeeze(config, &line_config, squeeze_axis_x, squeeze_positive, precision);
-        
+        let config_offset = Self::squeeze(
+            config,
+            &line_config,
+            squeeze_axis_x,
+            squeeze_positive,
+            precision,
+        );
+
         // Calculate internal spacing
-        let internal_spacing = Self::squeeze(&line_config, &line_config, squeeze_axis_x, internal_positive, precision);
-        
+        let internal_spacing = Self::squeeze(
+            &line_config,
+            &line_config,
+            squeeze_axis_x,
+            internal_positive,
+            precision,
+        );
+
         // Stack lines
         let iterations = if build_horizontal { nb_rows } else { nb_cols };
 
         for i in 0..iterations {
-
             if config.forest.len() >= self.nb_trees {
                 break;
             }
@@ -306,12 +373,15 @@ impl Paving {
         }
     }
 
-    
     pub fn pave_optimal_split(
-        &mut self, nb_patterns_to_add: usize, pattern_config: &Configuration, config: &mut Configuration, border: Border
-    )  {
-        let (config_width, config_height) 
-            = config.bounding_box_dimensions();
+        &mut self,
+        nb_patterns_to_add: usize,
+        pattern_config: &Configuration,
+        config: &mut Configuration,
+        border: Border,
+        tree_buffer: &mut Vec<ChristmasTree>,
+    ) {
+        let (config_width, config_height) = config.bounding_box_dimensions();
 
         // Choose the orientation that gives the best fitting rectangle
         let (best_cols, best_rows) = Self::find_best_split_grid_layout(
@@ -322,10 +392,6 @@ impl Paving {
             border,
         );
 
-        let mut ws = crate::prelude::get_workspace(self.nb_trees).lock().unwrap();
-        ws.tree_buffer.clear();
-        
-
         self.complete_split(
             best_cols,
             best_rows,
@@ -333,10 +399,10 @@ impl Paving {
             config,
             PRECISION,
             border,
+            tree_buffer,
         );
-
     }
-    
+
     /// Choose `cols` and `rows` to make a layout as close to square as possible.
     ///
     /// This routine scans candidate column counts and returns the `(cols, rows)` pair whose
@@ -350,31 +416,34 @@ impl Paving {
     ///
     /// # Returns
     /// - `(cols, rows)` chosen to approximate a square layout
-    fn find_best_square_grid_layout(nb_configs: usize, config_width: f64, config_height: f64) -> (usize, usize) {
+    fn find_best_square_grid_layout(
+        nb_configs: usize,
+        config_width: f64,
+        config_height: f64,
+    ) -> (usize, usize) {
         let mut best_cols = 1;
         let mut best_rows = nb_configs;
         let mut best_ratio_diff = f64::INFINITY;
-        
+
         // Try all divisors of nb_configs
         for cols in 1..=nb_configs {
             let rows = nb_configs / cols + 1 * (nb_configs % cols != 0) as usize; // +1 to account for remainder
             let total_width = cols as f64 * config_width;
             let total_height = rows as f64 * config_height;
-            
+
             // Calculate how far from square (ratio 1:1) this layout is
             let ratio = total_width / total_height;
             let ratio_diff = (ratio - 1.0).abs();
-            
+
             if ratio_diff < best_ratio_diff {
                 best_ratio_diff = ratio_diff;
                 best_cols = cols;
                 best_rows = rows;
             }
         }
-        
+
         (best_cols, best_rows)
     }
-
 
     /// Create a near-square tiling of `pattern_config` and write the result into `config`.
     ///
@@ -385,23 +454,29 @@ impl Paving {
     /// - `pattern_config`: two-tree pattern to tile
     /// - `config`: destination `Configuration` modified in-place
     ///
-    pub fn pave_optimal_square(&mut self, pattern_config: &Configuration, config: &mut Configuration) {
+    pub fn pave_optimal_square(
+        &mut self,
+        pattern_config: &Configuration,
+        config: &mut Configuration,
+        scratch_config: &mut Configuration,
+        tree_buffer: &mut Vec<ChristmasTree>,
+    ) {
         // Calculate the dimensions of the two-trees pattern
-        let (two_tree_pattern_width, two_tree_pattern_height) 
-            = self.estimate_pattern_dimensions(pattern_config);
+        let (two_tree_pattern_width, two_tree_pattern_height) =
+            self.estimate_pattern_dimensions(pattern_config, scratch_config, tree_buffer);
 
         // We have nb_trees / 2 two-tree configurations to place
         let nb_two_tree_configs = self.nb_trees / 2;
-        
+
         // Find the optimal grid layout (most square-like)
         let (best_cols, best_rows) = Self::find_best_square_grid_layout(
             nb_two_tree_configs,
             two_tree_pattern_width,
             two_tree_pattern_height,
         );
-        
+
         // Build the configuration with the optimal layout
-        self.pave_rectangle(best_cols, best_rows, pattern_config, config);
+        self.pave_rectangle(best_cols, best_rows, pattern_config, config, tree_buffer);
     }
 
     /// Tile `pattern_config` into a rectangle of `nb_cols` by `nb_rows` patterns.
@@ -416,16 +491,20 @@ impl Paving {
     /// - `config`: destination modified in-place
     ///
     pub fn pave_rectangle(
-        &mut self, nb_cols: usize, nb_rows: usize, pattern_config: &Configuration, config: &mut Configuration
+        &mut self,
+        nb_cols: usize,
+        nb_rows: usize,
+        pattern_config: &Configuration,
+        config: &mut Configuration,
+        tree_buffer: &mut Vec<ChristmasTree>,
     ) {
-        let mut ws = crate::prelude::get_workspace(self.nb_trees).lock().unwrap();
-        ws.tree_buffer.clear();
-        
+        tree_buffer.clear();
+
         self.get_rectangle(
             nb_cols,
             nb_rows,
             pattern_config,
-            &mut ws.tree_buffer,
+            tree_buffer,
             config,
             PRECISION,
         );
@@ -439,18 +518,26 @@ impl Paving {
     ///
     /// # Returns
     /// - `(pattern_width, pattern_height)` estimated for a single two-tree pattern
-    fn estimate_pattern_dimensions(&mut self, pattern_config: &Configuration) -> (f64, f64) {
-        let mut ws = crate::prelude::get_workspace(self.nb_trees).lock().unwrap();
-        let config_buffer = &mut ws.config_buffer;
+    fn estimate_pattern_dimensions(
+        &mut self,
+        pattern_config: &Configuration,
+        scratch_config: &mut Configuration,
+        tree_buffer: &mut Vec<ChristmasTree>,
+    ) -> (f64, f64) {
+        self.pave_rectangle(
+            PRECISION,
+            PRECISION,
+            pattern_config,
+            scratch_config,
+            tree_buffer,
+        );
 
-        self.pave_rectangle(PRECISION, PRECISION, pattern_config, config_buffer);
-        
-        let (width, height) = config_buffer.bounding_box_dimensions();
+        let (width, height) = scratch_config.bounding_box_dimensions();
         let pattern_width = width / PRECISION as f64;
         let pattern_height = height / PRECISION as f64;
         (pattern_width, pattern_height)
     }
-    
+
     /// Build a single row composed of `nb_cols` copies of `pattern_config`.
     ///
     /// `row_paving` is cleared and then filled with the row trees. Each copy of the pattern
@@ -468,7 +555,6 @@ impl Paving {
         pattern_config: &Configuration,
         row_paving: &mut Vec<ChristmasTree>,
     ) {
-
         row_paving.clear();
 
         for i in 0..nb_cols {
@@ -553,7 +639,7 @@ impl Paving {
         }
 
         // At this point, config contains one row of trees we calculate dy to stack rows
-        let dy = Self::squeeze(config, config, false, false, precision); 
+        let dy = Self::squeeze(config, config, false, false, precision);
 
         // Now stack the rows, skipping the first row already added
         'rows: for i in 1..nb_rows {
@@ -590,37 +676,45 @@ impl Paving {
     fn squeeze(
         base_config: &Configuration,
         moving_config: &Configuration,
-        axis_x: bool, // true: X, false: Y
+        axis_x: bool,             // true: X, false: Y
         positive_direction: bool, // true: Move towards +Inf (Right/Up), false: Move towards -Inf (Left/Down)
-        precision: usize
+        precision: usize,
     ) -> f64 {
         let (base_min_x, base_min_y, base_max_x, base_max_y) = base_config.bounding_box();
         let (mov_min_x, mov_min_y, mov_max_x, mov_max_y) = moving_config.bounding_box();
 
         let margin = TREE_RADIUS * 3.0;
-        
+
         let mut shift = if axis_x {
-            if positive_direction { // Move Right (Approach from Left)
+            if positive_direction {
+                // Move Right (Approach from Left)
                 // Start Left: base_min - mov_max - margin
                 base_min_x - mov_max_x - margin
-            } else { // Move Left (Approach from Right)
+            } else {
+                // Move Left (Approach from Right)
                 // Start Right: base_max - mov_min + margin
                 base_max_x - mov_min_x + margin
             }
         } else {
-             if positive_direction { // Move Up (Approach from Bottom)
+            if positive_direction {
+                // Move Up (Approach from Bottom)
                 // Start Bottom: base_min - mov_max - margin
                 base_min_y - mov_max_y - margin
-             } else { // Move Down (Approach from Top)
+            } else {
+                // Move Down (Approach from Top)
                 // Start Top: base_max - mov_min + margin
                 base_max_y - mov_min_y + margin
-             }
+            }
         };
 
         let mut candidates = moving_config.forest.clone();
         // Apply initial shift
         for tree in &mut candidates {
-            if axis_x { tree.center_x += shift; } else { tree.center_y += shift; }
+            if axis_x {
+                tree.center_x += shift;
+            } else {
+                tree.center_y += shift;
+            }
         }
 
         let mut step = 0.5;
@@ -628,20 +722,28 @@ impl Paving {
             loop {
                 // Try moving in direction
                 let move_by = if positive_direction { step } else { -step };
-                
+
                 for tree in &mut candidates {
-                    if axis_x { tree.center_x += move_by; } else { tree.center_y += move_by; }
+                    if axis_x {
+                        tree.center_x += move_by;
+                    } else {
+                        tree.center_y += move_by;
+                    }
                 }
 
                 // If collision, back off and break
                 if base_config.has_collision_with_trees(&candidates) {
                     let back_off = if positive_direction { -step } else { step };
                     for tree in &mut candidates {
-                        if axis_x { tree.center_x += back_off; } else { tree.center_y += back_off; }
+                        if axis_x {
+                            tree.center_x += back_off;
+                        } else {
+                            tree.center_y += back_off;
+                        }
                     }
                     break;
                 }
-                
+
                 // No collision, keep shift updated
                 shift += move_by;
 
@@ -649,11 +751,25 @@ impl Paving {
                 // If we pass the object completely, stop?
                 // For "Move Left": if max_x < base_min_x
                 if axis_x {
-                     if !positive_direction && candidates[0].center_x + TREE_RADIUS * 2.0 < base_min_x { break; }
-                     if positive_direction && candidates[0].center_x - TREE_RADIUS * 2.0 > base_max_x { break; }
+                    if !positive_direction
+                        && candidates[0].center_x + TREE_RADIUS * 2.0 < base_min_x
+                    {
+                        break;
+                    }
+                    if positive_direction && candidates[0].center_x - TREE_RADIUS * 2.0 > base_max_x
+                    {
+                        break;
+                    }
                 } else {
-                     if !positive_direction && candidates[0].center_y + TREE_RADIUS * 2.0 < base_min_y { break; }
-                     if positive_direction && candidates[0].center_y - TREE_RADIUS * 2.0 > base_max_y { break; }
+                    if !positive_direction
+                        && candidates[0].center_y + TREE_RADIUS * 2.0 < base_min_y
+                    {
+                        break;
+                    }
+                    if positive_direction && candidates[0].center_y - TREE_RADIUS * 2.0 > base_max_y
+                    {
+                        break;
+                    }
                 }
             }
             step /= 10.0;

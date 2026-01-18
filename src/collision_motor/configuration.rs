@@ -1,12 +1,13 @@
 use super::christmas_tree::{ChristmasTree, TreeWrapper};
 use super::collision::CollisionIterator;
-use super::geometry::{polygons_intersect, point_in_polygon};
+use super::geometry::{point_in_polygon, polygons_intersect};
 use crate::utils::Border;
-use rstar::*;
-use std::fmt;
+
 use fastrand;
 use geo::coord;
-
+use rayon::prelude::*;
+use rstar::*;
+use std::fmt;
 
 // --- CONFIGURATION PRINCIPALE ---
 
@@ -15,6 +16,12 @@ pub struct Configuration {
     pub forest: Vec<ChristmasTree>,
     pub wrappers: Vec<TreeWrapper>,
     pub rtree: RTree<TreeWrapper>,
+}
+
+impl Default for Configuration {
+    fn default() -> Self {
+        Self::pre_allocate(0)
+    }
 }
 
 impl fmt::Display for Configuration {
@@ -102,7 +109,7 @@ impl Configuration {
     /// Reconstructs the R-Tree from the current forest.
     /// Useful after batch modifications (like Squeeze).
     /// It is better than inserting one by one because it is more efficient.
-    /// 
+    ///
     pub fn rebuild_rtree(&mut self) {
         self.wrappers = self
             .forest
@@ -139,7 +146,7 @@ impl Configuration {
     }
 
     /// Returns the dimensions of the bounding box of the configuration.
-    /// 
+    ///
     /// # Returns:
     /// (f64, f64): (width, height).
     pub fn bounding_box_dimensions(&self) -> (f64, f64) {
@@ -159,14 +166,13 @@ impl Configuration {
         self.get_collision_iterator().has_any_collision()
     }
 
-    pub fn get_collision_iterator(& self) -> CollisionIterator<'_> {
+    pub fn get_collision_iterator(&self) -> CollisionIterator<'_> {
         CollisionIterator::new(&self)
     }
 
     pub fn has_collision_with_trees(&self, trees: &[ChristmasTree]) -> bool {
         for tree in trees.iter() {
             let wrapper = TreeWrapper::new(0, tree.get_polygon()); // index 0 is check-only
-
 
             // Check against RTree
             // We can use locate_in_envelope_intersecting or similar
@@ -178,7 +184,6 @@ impl Configuration {
             for candidate in candidates {
                 // Exact check
                 if polygons_intersect(&wrapper.polygon, &candidate.polygon) {
-
                     return true;
                 }
             }
@@ -186,11 +191,11 @@ impl Configuration {
         false
     }
 
-    pub fn bonding_box_touching_trees(&self, border: Border) -> impl Iterator<Item=usize> {
-
+    pub fn bonding_box_touching_trees(&self, border: Border) -> impl Iterator<Item = usize> {
         let (min_x, min_y, max_x, max_y) = self.bounding_box();
 
-        self.rtree.iter()
+        self.rtree
+            .iter()
             .filter(move |tree_wrapper| {
                 let envelope = tree_wrapper.envelope();
                 match border {
@@ -209,7 +214,7 @@ impl Configuration {
 
         for (i, wrapper) in self.wrappers.iter().enumerate() {
             let envelope = wrapper.envelope();
-            
+
             let touches_b1 = match border1 {
                 Border::Left => envelope.lower()[0] <= min_x + f64::EPSILON,
                 Border::Right => envelope.upper()[0] >= max_x - f64::EPSILON,
@@ -217,7 +222,9 @@ impl Configuration {
                 Border::Bottom => envelope.lower()[1] <= min_y + f64::EPSILON,
             };
 
-            if !touches_b1 { continue; }
+            if !touches_b1 {
+                continue;
+            }
 
             let touches_b2 = match border2 {
                 Border::Left => envelope.lower()[0] <= min_x + f64::EPSILON,
@@ -237,13 +244,12 @@ impl Configuration {
         }
     }
 
-
     /// Computes an approximation of the total intersection area between all trees in the configuration
     /// using monte carlo sampling.
-    /// 
+    ///
     /// # Arguments
     /// * `samples_count` - Number of random samples to use for the approximation.
-    /// 
+    ///
     /// # Returns
     /// * `f64` - Approximation of the total intersection area.
     pub fn total_intersection_area_approximation(&self, samples_count: usize) -> f64 {
@@ -254,27 +260,35 @@ impl Configuration {
             return 0.0;
         }
 
-        let mut intersection_count = 0;
+        // On remplace la boucle 'for' par un itérateur parallèle
+        let intersection_count: usize = (0..samples_count)
+            .into_par_iter() // 1. Crée des tâches parallèles
+            .map(|_| {
+                // 2. Code exécuté par chaque thread de manière indépendante
+                // fastrand est "Thread Local", donc chaque thread a son propre générateur aléatoire, c'est thread-safe par défaut.
+                let x = fastrand::f64() * (max_x - min_x) + min_x;
+                let y = fastrand::f64() * (max_y - min_y) + min_y;
 
+                let point = AABB::from_point([x, y]);
 
-        for _ in 0..samples_count {
-            let x = fastrand::f64() * (max_x - min_x) + min_x;
-            let y = fastrand::f64() * (max_y - min_y) + min_y;
-            let point = AABB::from_point([x, y]);
-            let candidates = self.rtree.locate_in_envelope_intersecting(&point);
-            let mut count = 0;
+                // L'accès à self.rtree est en lecture seule (&self), donc partageable sans Mutex
+                let candidates = self.rtree.locate_in_envelope_intersecting(&point);
 
-            for wrapper in candidates {
-                if point_in_polygon(coord! { x: x, y: y }, &wrapper.polygon) {
-                    count += 1;
+                let mut count = 0;
+                for wrapper in candidates {
+                    if point_in_polygon(coord! { x: x, y: y }, &wrapper.polygon) {
+                        count += 1;
+                    }
+                    // Petite optimisation : inutile de compter au delà du seuil si ta logique est juste de "casser"
+                    if count > 5 {
+                        break;
+                    }
                 }
-                if count > 5 {
-                    break;
-                }
-            }
-            intersection_count += (count - 1).max(0) ;
-        }
 
-    (intersection_count as f64 / samples_count as f64) * bounding_area
+                // On retourne la valeur pour CETTE itération
+                if count > 0 { count - 1 } else { 0 }
+            })
+            .sum(); // 3. Rayon fait la somme de tous les résultats automatiquement
+        (intersection_count as f64 / samples_count as f64) * bounding_area
     }
 }
