@@ -1,8 +1,8 @@
+use crate::collision_motor::christmas_tree::TreeWrapper;
+use crate::prelude::LiveMessage;
 use eframe::egui;
 use egui_plot::{Line, Plot, PlotPoints, Polygon};
 use std::sync::mpsc::Receiver;
-use crate::collision_motor::christmas_tree::TreeWrapper;
-use crate::prelude::LiveMessage;
 
 pub struct TreePackerApp {
     best_config: Option<Vec<TreeWrapper>>,
@@ -16,7 +16,6 @@ pub struct TreePackerApp {
 
 impl TreePackerApp {
     pub fn new(_cc: &eframe::CreationContext<'_>, receiver: Option<Receiver<LiveMessage>>) -> Self {
-        // Customize look and feel here if needed
         Self {
             best_config: None,
             current_config: None,
@@ -53,12 +52,8 @@ impl eframe::App for TreePackerApp {
                 }
             }
         }
-        
-        // Repaint if we are receiving data (basic animation loop)
-        // If we want smooth updates, we might want to request repaint only on new messages
-        // But since we are polling in update, we need to request repaint to keep polling?
-        // Better: use ctx.request_repaint() if we processed any message.
-        // Or if we expect frequent updates, just request everyone.
+
+        // Keep polling the channel at every frame.
         ctx.request_repaint();
 
         // 2. GUI Layout
@@ -70,12 +65,15 @@ impl eframe::App for TreePackerApp {
             let current_trees = self.current_config.as_ref().map(|c| c.len()).unwrap_or(0);
             ui.label(format!("Best trees: {}", best_trees));
             ui.label(format!("Current trees: {}", current_trees));
-            ui.label(format!("Best score (latest): {:.4}", self.scores.last().map(|p| p[1]).unwrap_or(0.0)));
+            ui.label(format!(
+                "Best score (latest): {:.4}",
+                self.scores.last().map(|p| p[1]).unwrap_or(0.0)
+            ));
 
             ui.separator();
             ui.checkbox(&mut self.show_best, "Show best");
             ui.checkbox(&mut self.show_current, "Show current");
-            
+
             ui.separator();
             ui.heading("Logs");
             egui::ScrollArea::vertical().id_salt("logs").show(ui, |ui| {
@@ -86,9 +84,6 @@ impl eframe::App for TreePackerApp {
         });
 
         egui::CentralPanel::default().show(ctx, |ui| {
-            // Split center into Top (Packing) and Bottom (Score Graph)
-            // or use specific layout
-            
             egui::TopBottomPanel::bottom("score_graph")
                 .resizable(true)
                 .min_height(200.0)
@@ -98,10 +93,8 @@ impl eframe::App for TreePackerApp {
                         .view_aspect(4.0)
                         .show(ui, |plot_ui| {
                             if !self.scores.is_empty() {
-                                plot_ui.line(Line::new(
-                                    "score",
-                                    PlotPoints::new(self.scores.clone()),
-                                ));
+                                plot_ui
+                                    .line(Line::new("score", PlotPoints::new(self.scores.clone())));
                             }
                         });
                 });
@@ -110,78 +103,87 @@ impl eframe::App for TreePackerApp {
             Plot::new("packing_plot")
                 .data_aspect(1.0) // Preserve 1:1 aspect ratio
                 .show(ui, |plot_ui| {
-                    if self.show_current {
-                        if let Some(config) = &self.current_config {
-                            for (i, wrapper) in config.iter().enumerate() {
-                                let pts = crate::visualisation::polygon_to_plot_points(&wrapper.polygon);
+                    if self.show_current
+                        && let Some(config) = &self.current_config
+                    {
+                        for (i, wrapper) in config.iter().enumerate() {
+                            let pts =
+                                crate::visualisation::polygon_to_plot_points(&wrapper.polygon);
 
-                                plot_ui.polygon(
-                                    Polygon::new(
-                                        format!("Current Tree {i}"),
-                                        PlotPoints::new(pts.clone()),
-                                    )
-                                    .fill_color(egui::Color32::from_rgb(40, 80, 200).linear_multiply(0.20))
-                                    .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(40, 80, 200))),
-                                );
-                            }
+                            plot_ui.polygon(
+                                Polygon::new(
+                                    format!("Current Tree {i}"),
+                                    PlotPoints::new(pts.clone()),
+                                )
+                                .fill_color(
+                                    egui::Color32::from_rgb(40, 80, 200).linear_multiply(0.20),
+                                )
+                                .stroke(egui::Stroke::new(
+                                    1.0,
+                                    egui::Color32::from_rgb(40, 80, 200),
+                                )),
+                            );
                         }
                     }
 
-                    if self.show_best {
-                        if let Some(config) = &self.best_config {
-                            for (i, wrapper) in config.iter().enumerate() {
-                                let pts = crate::visualisation::polygon_to_plot_points(&wrapper.polygon);
+                    if self.show_best
+                        && let Some(config) = &self.best_config
+                    {
+                        for (i, wrapper) in config.iter().enumerate() {
+                            let pts =
+                                crate::visualisation::polygon_to_plot_points(&wrapper.polygon);
 
-                                plot_ui.polygon(
-                                    Polygon::new(
-                                        format!("Best Tree {i}"),
-                                        PlotPoints::new(pts.clone()),
-                                    )
-                                    .fill_color(egui::Color32::from_rgb(0, 120, 0).linear_multiply(0.20))
-                                    .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(0, 120, 0))),
-                                );
-                            }
-            
-                            // Recalcul bounding box from wrappers
-                            let mut min_x = f64::INFINITY;
-                            let mut min_y = f64::INFINITY;
-                            let mut max_x = f64::NEG_INFINITY;
-                            let mut max_y = f64::NEG_INFINITY;
+                            plot_ui.polygon(
+                                Polygon::new(
+                                    format!("Best Tree {i}"),
+                                    PlotPoints::new(pts.clone()),
+                                )
+                                .fill_color(
+                                    egui::Color32::from_rgb(0, 120, 0).linear_multiply(0.20),
+                                )
+                                .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(0, 120, 0))),
+                            );
+                        }
 
-                            for wrapper in config.iter() {
-                                let envelope = wrapper.envelope;
-                                min_x = min_x.min(envelope.lower()[0]);
-                                min_y = min_y.min(envelope.lower()[1]);
-                                max_x = max_x.max(envelope.upper()[0]);
-                                max_y = max_y.max(envelope.upper()[1]);
-                            }
+                        // Recalcul bounding box from wrappers
+                        let mut min_x = f64::INFINITY;
+                        let mut min_y = f64::INFINITY;
+                        let mut max_x = f64::NEG_INFINITY;
+                        let mut max_y = f64::NEG_INFINITY;
 
-                            if min_x != f64::INFINITY {
-                                // Calculate the square containing the rectangle
-                                let width = max_x - min_x;
-                                let height = max_y - min_y;
-                                let max_dim = width.max(height);
-                                let center_x = (min_x + max_x) / 2.0;
-                                let center_y = (min_y + max_y) / 2.0;
-                                let half_side = max_dim / 2.0;
-                                
-                                let sq_min_x = center_x - half_side;
-                                let sq_max_x = center_x + half_side;
-                                let sq_min_y = center_y - half_side;
-                                let sq_max_y = center_y + half_side;
+                        for wrapper in config.iter() {
+                            let envelope = wrapper.envelope;
+                            min_x = min_x.min(envelope.lower()[0]);
+                            min_y = min_y.min(envelope.lower()[1]);
+                            max_x = max_x.max(envelope.upper()[0]);
+                            max_y = max_y.max(envelope.upper()[1]);
+                        }
 
-                                let bbox_pts = vec![
-                                    [sq_min_x, sq_min_y],
-                                    [sq_max_x, sq_min_y],
-                                    [sq_max_x, sq_max_y],
-                                    [sq_min_x, sq_max_y],
-                                    [sq_min_x, sq_min_y],
-                                ];
-                                plot_ui.line(
-                                    Line::new("bbox", PlotPoints::new(bbox_pts))
-                                        .color(egui::Color32::RED),
-                                );
-                            }
+                        if min_x != f64::INFINITY {
+                            // Calculate the square containing the rectangle
+                            let width = max_x - min_x;
+                            let height = max_y - min_y;
+                            let max_dim = width.max(height);
+                            let center_x = (min_x + max_x) / 2.0;
+                            let center_y = (min_y + max_y) / 2.0;
+                            let half_side = max_dim / 2.0;
+
+                            let sq_min_x = center_x - half_side;
+                            let sq_max_x = center_x + half_side;
+                            let sq_min_y = center_y - half_side;
+                            let sq_max_y = center_y + half_side;
+
+                            let bbox_pts = vec![
+                                [sq_min_x, sq_min_y],
+                                [sq_max_x, sq_min_y],
+                                [sq_max_x, sq_max_y],
+                                [sq_min_x, sq_max_y],
+                                [sq_min_x, sq_min_y],
+                            ];
+                            plot_ui.line(
+                                Line::new("bbox", PlotPoints::new(bbox_pts))
+                                    .color(egui::Color32::RED),
+                            );
                         }
                     }
                 });

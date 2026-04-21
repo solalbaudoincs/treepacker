@@ -1,5 +1,5 @@
-use crate::prelude::Configuration;
 use crate::eval::Evaluator;
+use crate::prelude::Configuration;
 
 mod simulated_annealing;
 pub use simulated_annealing::SimulatedAnnealing;

@@ -142,8 +142,8 @@ impl SymTwoTreeLayoutObjective {
         );
 
         // 4. Get the score
-        let score = E::evaluate(ctx);
-        score
+
+        E::evaluate(ctx)
     }
 }
 
@@ -203,8 +203,7 @@ impl ASymTwoTreeLayoutObjective {
             tree_buffer,
         );
 
-        let score = E::evaluate(ctx);
-        score
+        E::evaluate(ctx)
     }
 }
 

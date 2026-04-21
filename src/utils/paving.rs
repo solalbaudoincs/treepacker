@@ -1,4 +1,7 @@
-// This module take a regulare configuration with two trees and paves a rectangle with them
+//! Paving primitives: turn a two-tree configuration into full rectangular
+//! paving layouts (lines, rectangles, optimally-shaped squares) and handle
+//! splitting configurations along a chosen [`Border`].
+
 use crate::prelude::{ChristmasTree, Configuration, TREE_RADIUS};
 
 pub const PRECISION: usize = 10;
@@ -103,13 +106,13 @@ impl Paving {
         // Add the first configuration directly
         let first_config = &configs_to_merge[0];
 
-        let dx = Self::squeeze(&config, first_config, true, false, PRECISION);
+        let dx = Self::squeeze(config, first_config, true, false, PRECISION);
         let (_, min_y1, _, _) = config.bounding_box();
         let (_, min_y2, _, _) = first_config.bounding_box();
         let dy = min_y2 - min_y1;
 
         for tree in first_config.forest.iter() {
-            let mut new_tree = tree.clone();
+            let mut new_tree = *tree;
             new_tree.center_x += dx;
             new_tree.center_y += dy;
             config.forest.push(new_tree);
@@ -128,7 +131,7 @@ impl Paving {
             let dy = min_y2 - min_y1;
 
             for tree in configs_to_merge[i + 1].forest.iter() {
-                let mut new_tree = tree.clone();
+                let mut new_tree = *tree;
                 new_tree.center_x += dx;
                 new_tree.center_y += dy;
                 config.forest.push(new_tree);
@@ -186,7 +189,7 @@ impl Paving {
                 };
 
                 let max_cols = max_cols.min(nb_patterns).max(1);
-                let nb_rows = (nb_patterns + max_cols - 1) / max_cols; // ceil division
+                let nb_rows = nb_patterns.div_ceil(max_cols); // ceil division
 
                 (max_cols, nb_rows)
             }
@@ -205,7 +208,7 @@ impl Paving {
                 };
 
                 let max_rows = max_rows.min(nb_patterns).max(1);
-                let nb_cols = (nb_patterns + max_rows - 1) / max_rows; // ceil division
+                let nb_cols = nb_patterns.div_ceil(max_rows); // ceil division
 
                 (nb_cols, max_rows)
             }
@@ -354,7 +357,7 @@ impl Paving {
                 if config.forest.len() >= self.nb_trees {
                     break;
                 }
-                let mut new_tree = tree.clone();
+                let mut new_tree = *tree;
                 if build_horizontal {
                     // Horizontal build: stack vertically
                     new_tree.center_x += offset_x;
@@ -427,7 +430,7 @@ impl Paving {
 
         // Try all divisors of nb_configs
         for cols in 1..=nb_configs {
-            let rows = nb_configs / cols + 1 * (nb_configs % cols != 0) as usize; // +1 to account for remainder
+            let rows = nb_configs / cols + (!nb_configs.is_multiple_of(cols) as usize); // +1 to account for remainder
             let total_width = cols as f64 * config_width;
             let total_height = rows as f64 * config_height;
 
@@ -624,7 +627,7 @@ impl Paving {
             if config.forest.len() >= self.nb_trees {
                 break;
             }
-            config.forest.push(tree.clone());
+            config.forest.push(*tree);
         }
         config.rebuild_rtree();
 
@@ -647,7 +650,7 @@ impl Paving {
                 if config.forest.len() >= self.nb_trees {
                     break 'rows;
                 }
-                let mut new_tree = tree.clone();
+                let mut new_tree = *tree;
                 new_tree.center_y += dy * i as f64;
                 config.forest.push(new_tree);
             }

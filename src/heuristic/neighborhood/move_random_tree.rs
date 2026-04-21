@@ -24,7 +24,6 @@ impl MoveRandomTree {
 
 impl Neighborhood for MoveRandomTree {
     fn get_neighbor(&mut self, config: &mut Configuration, rng: &mut StdRng) {
-
         let tree_count = config.forest.len();
         if tree_count == 0 {
             return;

@@ -31,7 +31,7 @@ impl Initializer for TiledInitializer {
 
         // Calculate grid dimensions
         // We place pairs. Each pair is 2 trees.
-        let n_pairs = (nb_trees + 1) / 2;
+        let n_pairs = nb_trees.div_ceil(2);
 
         // We want aspect ratio ~ 1 to minimize bounding box side
         // Width ~ cols * step_x

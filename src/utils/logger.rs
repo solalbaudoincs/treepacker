@@ -37,7 +37,7 @@ macro_rules! log_info {
 #[macro_export]
 macro_rules! log_debug {
     ($($arg:tt)*) => {{
-        use crate::utils::logger::Logger;
+        use $crate::utils::logger::Logger;
         // Use full path for macro usage
         let fn_name = $crate::current_function!();
         let file = file!();
@@ -49,7 +49,7 @@ macro_rules! log_debug {
 #[macro_export]
 macro_rules! log_error {
     ($($arg:tt)*) => {{
-        use crate::utils::logger::Logger;
+        use $crate::utils::logger::Logger;
         // Use full path for macro usage
         let fn_name = $crate::current_function!();
         let file = file!();

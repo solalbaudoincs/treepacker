@@ -1,5 +1,5 @@
 mod plotter;
-pub use plotter::{plot_trees, plot_config};
+pub use plotter::{plot_config, plot_trees};
 
 mod gui_app;
 pub use gui_app::TreePackerApp;
@@ -87,8 +87,5 @@ pub fn calculate_bounding_box_from_wrappers(wrappers: &[TreeWrapper]) -> (f64, f
 /// Convert geo polygon to egui plot points
 #[cfg(feature = "gui")]
 pub fn polygon_to_plot_points(poly: &geo::Polygon<f64>) -> Vec<[f64; 2]> {
-    poly.exterior()
-        .points()
-        .map(|p| [p.x(), p.y()])
-        .collect()
+    poly.exterior().points().map(|p| [p.x(), p.y()]).collect()
 }

@@ -32,7 +32,7 @@ impl<'a, Obj: Objective<Vec<f64>>> CmaesProblem<'a, Obj> {
 
         // 1. Check normalized bounds [0, 1]
         for &val in x.iter() {
-            if val < 0.0 || val > 1.0 {
+            if !(0.0..=1.0).contains(&val) {
                 return f64::INFINITY;
             }
         }
@@ -54,7 +54,7 @@ impl<'a, Obj: Objective<Vec<f64>>> CmaesProblem<'a, Obj> {
                 .downcast_mut::<Vec<Obj::Context>>()
                 .expect("Cmaes pool type mismatch");
 
-            guard.pop().unwrap_or_else(|| Obj::Context::default())
+            guard.pop().unwrap_or_else(Obj::Context::default)
         };
 
         // 4. Evaluate

@@ -23,14 +23,13 @@ impl SlideRandomTree {
 
 impl Neighborhood for SlideRandomTree {
     fn get_neighbor(&mut self, config: &mut Configuration, rng: &mut StdRng) {
-
         if config.forest.is_empty() {
             return;
         }
 
         for _ in 0..self.max_iterations {
             let idx = rng.random_range(0..config.forest.len());
-            let tree = config.forest[idx].clone();
+            let tree = config.forest[idx];
 
             let move_x = rng.random_bool(self.move_x_probability);
             let delta = rng.random_range(-self.max_slide..self.max_slide);

@@ -1,6 +1,6 @@
-use std::fmt;
 use geo::{BoundingRect, LineString, Polygon, Rotate, Translate, coord};
 use rstar::*;
+use std::fmt;
 
 pub const MAX_TREE_WIDTH: f64 = 0.7;
 pub const MAX_TREE_HEIGHT: f64 = 0.8;
@@ -80,7 +80,6 @@ impl ChristmasTree {
         rotated.translate(self.center_x, self.center_y)
     }
 
-    
     pub fn get_points(&self) -> Vec<(f64, f64)> {
         let polygon = self.get_polygon();
         polygon

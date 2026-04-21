@@ -20,10 +20,10 @@ impl<'a> CollisionIterator<'a> {
     }
 
     /// Charges the candidates which may collide with the tree at index `idx`.
-    /// 
+    ///
     /// ### Arguments
     /// * `idx` - Index of the outer tree to check collisions for.
-    /// 
+    ///
     /// ### Effects
     /// * Updates `self.inner_candidates` with the new candidates.
     /// * Panics if `idx` is out of bounds.
@@ -41,8 +41,7 @@ impl<'a> CollisionIterator<'a> {
             };
 
             self.inner_candidates = candidates.into_iter();
-        }
-        else {
+        } else {
             panic!("Outer index out of bounds in CollisionIterator");
         }
     }
@@ -52,7 +51,7 @@ impl<'a> CollisionIterator<'a> {
 
         let poly = &self.config.wrappers[idx].polygon;
 
-        while let Some(candidate) = self.inner_candidates.next() {
+        for candidate in self.inner_candidates.by_ref() {
             if candidate.index != idx {
                 let intersects = polygons_intersect(poly, &candidate.polygon);
 
@@ -66,12 +65,11 @@ impl<'a> CollisionIterator<'a> {
 
     pub fn has_any_collision(&mut self) -> bool {
         for idx in 0..self.config.forest.len() {
-                
             self.load_candidates(idx);
 
             let poly = &self.config.wrappers[idx].polygon;
 
-            while let Some(candidate) = self.inner_candidates.next() {
+            for candidate in self.inner_candidates.by_ref() {
                 // Pour l'itérateur global, on ne vérifie que si l'index est supérieur
                 // pour éviter les doublons A-B et B-A
                 if candidate.index > idx {
@@ -87,7 +85,7 @@ impl<'a> CollisionIterator<'a> {
     }
 
     /// Returns the next pair of indices of trees that are colliding.
-    /// 
+    ///
     /// ### Returns
     /// * `Option<(usize, usize)>` - Some((i, j)) if a collision is found between trees i and j, None otherwise.
     pub fn next_tree_collision(&mut self) -> Option<(usize, usize)> {
@@ -95,7 +93,7 @@ impl<'a> CollisionIterator<'a> {
             self.load_candidates(idx);
             let poly = &self.config.wrappers[idx].polygon;
 
-            while let Some(candidate) = self.inner_candidates.next() {
+            for candidate in self.inner_candidates.by_ref() {
                 // Pour l'itérateur global, on ne vérifie que si l'index est supérieur
                 // pour éviter les doublons A-B et B-A
                 if candidate.index > idx {

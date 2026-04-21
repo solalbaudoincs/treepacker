@@ -127,19 +127,15 @@ where
         *avg_delta = self.delta_fitness_smoothing_factor * (*avg_delta)
             + (1.0 - self.delta_fitness_smoothing_factor) * delta;
 
-        // If not yet warmed up or just started, we might adjust temperature dynamically
-        // but here we follow the reference: update based on avg delta and avg acceptance
-        if let Some(avg_rate) = self.avg_acceptance_rate {
-            if avg_rate > 0.0 && avg_rate < 1.0 {
-                let new_temp = -(*avg_delta) / avg_rate.ln();
-                // self.temperature = new_temp.max(self.temperature);
-                // Reference logic: maintain high temp during warming?
-                // Actually reference does: self.temperature = new_temp.max(self.temperature);
-                // This effectively "warms up" if the calculated temp is higher.
-                if !self.has_attained_initial_rate {
-                    self.temperature = new_temp.max(self.temperature);
-                }
-            }
+        // During the warming phase only, raise the temperature so that the
+        // acceptance rate climbs toward `initial_acceptance_rate`.
+        if let Some(avg_rate) = self.avg_acceptance_rate
+            && avg_rate > 0.0
+            && avg_rate < 1.0
+            && !self.has_attained_initial_rate
+        {
+            let new_temp = -(*avg_delta) / avg_rate.ln();
+            self.temperature = new_temp.max(self.temperature);
         }
     }
 
@@ -158,11 +154,8 @@ where
         if neighbor_score < current_score {
             1.0
         } else {
-            // Normalized acceptance probability
-            // exp( factor * (current - neighbor) / (T * current) )
-            // Note: (current - neighbor) is negative here.
-
-            // Safety: if current_score is 0, avoid division by zero.
+            // Score-normalized Metropolis: exp(factor * (current - neighbor) / (T * current)).
+            // current - neighbor is <= 0 here, so the probability is in (0, 1).
             let denom = if current_score.abs() < 1e-9 {
                 1e-9
             } else {
@@ -198,15 +191,9 @@ where
         let mut best_sol = current_sol.clone();
         let mut best_score = current_score;
 
-        // Initial evaluation for warming updates
-        // We do a loop for max_iterations, but we might spend some iterations warming up.
-        // The reference counts warming iterations towards max_iterations?
-        // Reference: iteration increments only if start_condition_met().
-
+        // Iterations only count once the warming phase is done; `total_loops`
+        // is the safeguard against infinite warming.
         let mut total_loops = 0;
-
-        // We will loop until self.iteration >= self.max_iterations
-        // BUT we need a safeguard against infinite warming.
         let max_warming_loops = self.max_iterations * 2;
 
         while self.iteration < self.max_iterations && total_loops < max_warming_loops {
@@ -378,7 +365,7 @@ fn get_factors(n: usize) -> Vec<usize> {
     }
     let sqrt = (n as f64).sqrt() as usize;
     for i in 1..=sqrt {
-        if n % i == 0 {
+        if n.is_multiple_of(i) {
             factors.push(i);
             if i * i != n {
                 factors.push(n / i);

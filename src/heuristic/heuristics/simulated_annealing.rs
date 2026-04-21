@@ -236,11 +236,11 @@ impl<N: Neighborhood> SimulatedAnnealing<N> {
     }
 }
 
-impl<N: Neighborhood, > Heuristic for SimulatedAnnealing<N> {
+impl<N: Neighborhood> Heuristic for SimulatedAnnealing<N> {
     fn run<E: Evaluator>(&mut self, config: Configuration) -> Configuration {
         let mut conf_copy = config.clone();
         self.best_config = Some(config.clone());
-        let initial_score = E::evaluate(&mut conf_copy);
+        let initial_score = E::evaluate(&conf_copy);
         self.best_fitness = initial_score;
         self.current_score = Some(initial_score);
         while !self.stop_condition_met() {

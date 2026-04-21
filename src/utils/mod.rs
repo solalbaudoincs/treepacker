@@ -1,5 +1,5 @@
 mod paving;
-pub use paving::{Paving, Border, PRECISION};
+pub use paving::{Border, PRECISION, Paving};
 
 pub mod logger;
 pub mod signal;

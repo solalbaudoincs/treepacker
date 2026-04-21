@@ -46,7 +46,7 @@ impl Objective<Vec<f64>> for HorizontalMultiPatternObjective {
 
         // 1. Prepare buffers
         if patterns_buffer.len() < self.nb_cols.len() {
-            patterns_buffer.resize_with(self.nb_cols.len(), || Configuration::default());
+            patterns_buffer.resize_with(self.nb_cols.len(), Configuration::default);
         }
         final_config.clear();
 
@@ -57,8 +57,8 @@ impl Objective<Vec<f64>> for HorizontalMultiPatternObjective {
 
         for i in 0..nb_patterns {
             if self.nb_cols[i] == 0 {
-                println!(
-                    "PANIC WARNING: nb_cols[{}] is 0! nb_rows: {}, nb_trees: {}",
+                eprintln!(
+                    "WARNING: nb_cols[{}] is 0 (nb_rows: {}, nb_trees: {})",
                     i, self.nb_rows[i], self.nb_trees
                 );
             }
@@ -67,10 +67,9 @@ impl Objective<Vec<f64>> for HorizontalMultiPatternObjective {
                 let dy = params[i * 2 + 1];
                 (angle, angle + 180.0, dy)
             } else {
-                // Asymmetric case: 3 params (angle1, angle2, dy)
+                // Asymmetric: 3 params per pattern (angle1, angle2, dy).
                 let angle = params[i * 3];
                 let second_angle = params[i * 3 + 1];
-                // dy is the 3rd param
                 let dy = params[i * 3 + 2];
                 (angle, second_angle, dy)
             };
@@ -87,12 +86,8 @@ impl Objective<Vec<f64>> for HorizontalMultiPatternObjective {
             );
         }
 
-        // 3. Merge solutions into final_config
+        // 3. Merge patterns and evaluate the final layout.
         solver.merge_configurations(&patterns_buffer[..], final_config);
-
-        // 4. Evaluate
-        let score = E::evaluate(final_config);
-
-        score
+        E::evaluate(final_config)
     }
 }

@@ -28,10 +28,7 @@ impl BanditNeighborhood {
     /// Create a new BanditNeighborhood with equiprobable initial weights.
     /// Takes the same parameter format as RandomNeighborhood for compatibility,
     /// but ignores the probability values and starts equiprobable.
-    pub fn new(
-        params: Vec<(NeighborhoodRegistry, f64)>,
-        discount_factor: f64,
-    ) -> Self {
+    pub fn new(params: Vec<(NeighborhoodRegistry, f64)>, discount_factor: f64) -> Self {
         let n = params.len();
         let neighborhoods: Vec<NeighborhoodRegistry> = params.into_iter().map(|(n, _)| n).collect();
 

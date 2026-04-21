@@ -27,7 +27,7 @@ impl Default for Configuration {
 impl fmt::Display for Configuration {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (index, tree) in self.forest.iter().enumerate() {
-            write!(f, "Tree at index {}: {} \n", index, tree)?;
+            writeln!(f, "Tree at index {}: {} ", index, tree)?;
         }
         Ok(())
     }
@@ -167,7 +167,7 @@ impl Configuration {
     }
 
     pub fn get_collision_iterator(&self) -> CollisionIterator<'_> {
-        CollisionIterator::new(&self)
+        CollisionIterator::new(self)
     }
 
     pub fn has_collision_with_trees(&self, trees: &[ChristmasTree]) -> bool {

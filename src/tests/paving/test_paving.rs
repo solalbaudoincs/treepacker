@@ -101,7 +101,7 @@ mod tests {
 
             // Visualiser la config finale pour ce bord
             let filename = format!("src/tests/paving/test_optimal_split_{}_{}.png", i + 1, name);
-            plot_config(&config, &filename).expect(&format!("Failed to plot {}", name));
+            plot_config(&config, &filename).unwrap_or_else(|_| panic!("Failed to plot {}", name));
             println!("✓ Visualisation sauvegardée: {}", filename);
 
             // Vérifications

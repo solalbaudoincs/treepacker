@@ -148,21 +148,19 @@ impl Physics {
                 let dist_sq = dx * dx + dy * dy;
 
                 // Only check nearby trees (optimization)
-                if dist_sq < 4.0 {
-                    if polygons[i].intersects(&polygons[j]) {
-                        let dist = dist_sq.sqrt().max(0.001);
+                if dist_sq < 4.0 && polygons[i].intersects(&polygons[j]) {
+                    let dist = dist_sq.sqrt().max(0.001);
 
-                        // Push trees apart
-                        forest[i].center_x += (dx / dist) * self.push_distance;
-                        forest[i].center_y += (dy / dist) * self.push_distance;
-                        forest[j].center_x -= (dx / dist) * self.push_distance;
-                        forest[j].center_y -= (dy / dist) * self.push_distance;
+                    // Push trees apart
+                    forest[i].center_x += (dx / dist) * self.push_distance;
+                    forest[i].center_y += (dy / dist) * self.push_distance;
+                    forest[j].center_x -= (dx / dist) * self.push_distance;
+                    forest[j].center_y -= (dy / dist) * self.push_distance;
 
-                        // Update polygons for subsequent checks
-                        polygons[i] = forest[i].get_polygon();
-                        polygons[j] = forest[j].get_polygon();
-                        moved = true;
-                    }
+                    // Update polygons for subsequent checks
+                    polygons[i] = forest[i].get_polygon();
+                    polygons[j] = forest[j].get_polygon();
+                    moved = true;
                 }
             }
         }
@@ -180,19 +178,19 @@ impl Physics {
 
 impl Neighborhood for Physics {
     fn get_neighbor(&mut self, config: &mut Configuration, rng: &mut StdRng) {
-        let mut forest = &mut config.forest;
+        let forest = &mut config.forest;
         let n = forest.len();
 
         if n == 0 {
             return;
         }
 
-        let initial_side = self.calculate_side(&forest);
+        let initial_side = self.calculate_side(forest);
         let side = initial_side * 1.1;
 
         // Apply rotation if enabled
         if self.apply_rotation && rng.random_bool(0.3) {
-            self.apply_rotation(&mut forest);
+            self.apply_rotation(forest);
         }
 
         // Physics simulation steps
@@ -200,22 +198,22 @@ impl Neighborhood for Physics {
         for _step in 0..self.steps {
             // Apply gravity towards origin
             {
-                self.apply_gravity(&mut forest);
+                self.apply_gravity(forest);
             }
 
             // Apply jitter
             {
-                self.apply_jitter(&mut forest, rng, intensity);
+                self.apply_jitter(forest, rng, intensity);
             }
 
             // Clamp to bounding box
             {
-                self.clamp_to_box(&mut forest, side);
+                self.clamp_to_box(forest, side);
             }
 
             // Resolve collisions multiple times
             for _ in 0..3 {
-                if !{ self.resolve_collisions(&mut forest) } {
+                if !{ self.resolve_collisions(forest) } {
                     break;
                 }
             }
@@ -226,11 +224,11 @@ impl Neighborhood for Physics {
         // Center gravity collapse
         for _ in 0..5 {
             {
-                self.apply_center_gravity(&mut forest);
+                self.apply_center_gravity(forest);
             }
 
             for _ in 0..2 {
-                if !{ self.resolve_collisions(&mut forest) } {
+                if !{ self.resolve_collisions(forest) } {
                     break;
                 }
             }
@@ -238,7 +236,7 @@ impl Neighborhood for Physics {
 
         // Final collision resolution pass
         for _ in 0..20 {
-            if !{ self.resolve_collisions(&mut forest) } {
+            if !{ self.resolve_collisions(forest) } {
                 break;
             }
         }

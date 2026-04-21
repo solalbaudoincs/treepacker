@@ -1,4 +1,12 @@
+//! Backtracking solver driver.
+//!
+//! Builds an initial symmetric multi-pattern configuration with CMA-ES, then
+//! runs [`BacktrackingSolver`] to iteratively insert / remove trees to
+//! minimise the bounding-square score. A GUI shows the live search when the
+//! `gui` feature is enabled.
+
 use treepacker::eval::ScoreEvaluator;
+use treepacker::log_info;
 use treepacker::optimizer::backtrack::BacktrackingSolver;
 use treepacker::prelude::{ANGLE_RANGE, DY_RANGE};
 
@@ -16,9 +24,8 @@ use treepacker::visualisation::TreePackerApp;
 fn main() {
     treepacker::utils::signal::install_ctrlc_handler();
 
-    println!("=== Backtracking Solver ===\n");
+    log_info!("=== Backtracking Solver ===");
 
-    // Parameters
     let nb_trees = 65;
     let max_steps = 50;
     let optimizer_max_iter = 10000;
@@ -26,14 +33,9 @@ fn main() {
     let nb_separators = 2;
 
     let ranges = vec![ANGLE_RANGE, DY_RANGE];
-    // Create initial pattern configuration
-    // println!("Creating initial pattern...");
-    // let tree_angle = 291.50;
-    // let dy = 0.0629;
 
     #[cfg(feature = "gui")]
     {
-        // Always run with the GUI live view
         let (tx, rx) = mpsc::channel::<LiveMessage>();
 
         thread::spawn(move || {
@@ -41,8 +43,7 @@ fn main() {
                 BacktrackingSolver::new(nb_trees, max_steps, 1.0, optimizer_max_iter, seed);
             solver.set_live_sender(tx);
 
-            // Setup
-            let inner_init = treepacker::optimizer::init::SymPatternInit::new(
+            let mut initializer = treepacker::optimizer::init::SymPatternInit::new(
                 optimizer_max_iter,
                 ranges.clone(),
                 nb_separators,
@@ -55,14 +56,6 @@ fn main() {
                     true,
                 );
 
-            // Note: We use the struct directly as BacktrackingSolver supports generic Initializer
-            // We do not wrap it in InitializerEnum unless necessary for other reasons.
-            // But previous code used InitializerEnum. wrapper::BacktrackingSolver expects I: Initializer.
-            // SymPatternInit implements Initializer.
-            let mut initializer = inner_init;
-
-            // Insertion: "Exact Insert" -> IrregularInsertion with ExactSolution
-            // ExactSolution needs the total number of trees
             let insert_objective =
                 treepacker::optimizer::objectives::ExactSolution::new(nb_trees, 10000, 1.0);
 
@@ -93,12 +86,11 @@ fn main() {
 
     #[cfg(not(feature = "gui"))]
     {
-        println!("Running without GUI...");
+        log_info!("Running without GUI...");
         let mut solver =
             BacktrackingSolver::new(nb_trees, max_steps, 1.0, optimizer_max_iter, seed);
 
-        // Setup
-        let inner_init = treepacker::optimizer::init::SymPatternInit::new(
+        let mut initializer = treepacker::optimizer::init::SymPatternInit::new(
             optimizer_max_iter,
             ranges.clone(),
             nb_separators,
@@ -110,8 +102,6 @@ fn main() {
                 vec![0; nb_separators],
                 true,
             );
-
-        let mut initializer = inner_init;
 
         let insert_objective =
             treepacker::optimizer::objectives::ExactSolution::new(nb_trees, 10000, 1.0);

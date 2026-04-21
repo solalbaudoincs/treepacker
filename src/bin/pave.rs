@@ -1,3 +1,10 @@
+//! Fast paving driver using hand-tuned two-tree parameters.
+//!
+//! Builds the symmetric two-tree pattern from hard-coded `(angle, dy)`
+//! parameters and pavés square configurations for every tree count in
+//! `2..=201`. See `optimize_paving` for the variant that first optimises
+//! the pattern parameters with CMA-ES.
+
 use treepacker::log_info;
 use treepacker::prelude::Configuration;
 use treepacker::submission_io::submission::Submission;
@@ -6,14 +13,7 @@ use treepacker::utils::{PRECISION, Paving};
 fn main() {
     treepacker::utils::signal::install_ctrlc_handler();
 
-    //Best Angle: 291.50, Best DY: 0.0629, Score: 17.229657
-
-    // Create the two trees configuration with given parameters
-    // let tree0 = ChristmasTree::new(1.536129, 1.806711, 68.22);
-    // let tree1 = ChristmasTree::new(0.611968, 1.870685, 248.21);
-
-    // let dy = tree0.center_y - tree1.center_y;
-
+    // Best hand-tuned two-tree pattern, found with CMA-ES.
     let tree_angle = 291.50;
     let dy = 0.0629;
 
@@ -24,11 +24,10 @@ fn main() {
     log_info!("Tree 0: {}", two_trees_config.forest[0]);
     log_info!("Tree 1: {}", two_trees_config.forest[1]);
 
-    log_info!("\n=== Creating rectangles for all tree counts ===");
+    log_info!("=== Creating rectangles for all tree counts ===");
 
     let mut all_configs = Vec::new();
 
-    // Use this two-trees config to create rectangles for all tree counts
     for nb_trees in 2..=201 {
         if nb_trees % 10 == 0 || nb_trees == 8 {
             log_info!("Processing {} trees...", nb_trees);
@@ -47,15 +46,17 @@ fn main() {
         );
 
         if nb_trees <= 10 || nb_trees % 10 == 0 {
-            log_info!("Paved configuration for {} trees.", nb_trees);
-            log_info!("Number of trees in config: {}", config.forest.len());
+            log_info!(
+                "Paved configuration for {} trees ({} placed).",
+                nb_trees,
+                config.forest.len()
+            );
         }
 
         all_configs.push(config);
     }
 
-    // Save all configurations to submission
-    log_info!("\n=== Saving submission ===");
+    log_info!("=== Saving submission ===");
     let mut submission = Submission::new(all_configs);
     if let Err(e) = submission.save_csv("submission.csv") {
         eprintln!("Error saving CSV: {}", e);

@@ -17,7 +17,6 @@ impl SwapTrees {
 
 impl Neighborhood for SwapTrees {
     fn get_neighbor(&mut self, config: &mut Configuration, rng: &mut StdRng) {
-
         let n = config.forest.len();
         if n < 2 {
             return;
@@ -31,8 +30,8 @@ impl Neighborhood for SwapTrees {
                 continue;
             }
 
-            let t1 = config.forest[i].clone();
-            let t2 = config.forest[j].clone();
+            let t1 = config.forest[i];
+            let t2 = config.forest[j];
 
             // Swap positions, keep angles
             // Swap positions, keep angles

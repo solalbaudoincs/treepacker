@@ -50,7 +50,8 @@ mod tests {
 
         for (i, config) in submission.configs().iter().enumerate() {
             if config.has_any_collision() {
-                let collisions: Option<(usize, usize)> = config.get_collision_iterator().next_tree_collision();
+                let collisions: Option<(usize, usize)> =
+                    config.get_collision_iterator().next_tree_collision();
                 println!("Config {} has collisions: {:?}", i, collisions);
                 // Optional: print details of colliding trees
                 if let Some((t1_idx, t2_idx)) = collisions {
@@ -74,20 +75,29 @@ mod tests {
         // 1. Create trees far apart
         let t1 = ChristmasTree::new(0.0, 0.0, 0.0);
         let t2 = ChristmasTree::new(10.0, 10.0, 0.0);
-        let mut config = Configuration::new(vec![t1.clone(), t2.clone()]);
+        let mut config = Configuration::new(vec![t1, t2]);
 
-        assert!(!config.has_any_collision(), "Should have no collision initially");
+        assert!(
+            !config.has_any_collision(),
+            "Should have no collision initially"
+        );
 
         // 2. Move t2 to overlap t1
         // t1 is at 0,0. t2 moves to 0.1, 0.1 (overlapping)
         config.update_tree(1, 0.1, 0.1, 0.0);
 
         // 3. Check should now detect collision
-        assert!(config.has_any_collision(), "Should detect collision after update_tree");
+        assert!(
+            config.has_any_collision(),
+            "Should detect collision after update_tree"
+        );
 
         // 4. Move t2 away again
         config.update_tree(1, 10.0, 10.0, 0.0);
-        assert!(!config.has_any_collision(), "Should have no collision after moving away");
+        assert!(
+            !config.has_any_collision(),
+            "Should have no collision after moving away"
+        );
     }
 
     // Ce test est également valide donc le système de configuration détecte bien la collision, le problème
@@ -131,9 +141,7 @@ mod tests {
 
         println!(
             "Complete config has collision: {}, Partial with added trees has collision: {}, Brute force: {}",
-            complete_has_collision,
-            partial_has_collision_with_added,
-            brute_force_collision,
+            complete_has_collision, partial_has_collision_with_added, brute_force_collision,
         );
 
         assert!(
@@ -170,7 +178,12 @@ mod tests {
         // Ground truth: brute-force polygon intersection over all pairs.
         // NOTE: `geo::Intersects` was observed to be non-invariant under translation in this repo,
         // so we also compute a robust brute-force via our own intersection predicate.
-        let trees = [&config.forest[0], &config.forest[1], &config.forest[2], &config.forest[3]];
+        let trees = [
+            &config.forest[0],
+            &config.forest[1],
+            &config.forest[2],
+            &config.forest[3],
+        ];
         let mut brute_force_geo = false;
         let mut brute_force_robust = false;
         for i in 0..trees.len() {
@@ -186,7 +199,6 @@ mod tests {
             }
         }
 
-        
         let t1 = ChristmasTree::new(0.0, 1.0, 0.0);
         let t2 = ChristmasTree::new(0.701, 1.0, 180.0);
         let t3 = ChristmasTree::new(1.125, 1.0, 0.0);
@@ -194,7 +206,12 @@ mod tests {
 
         let translated_config = Configuration::new(vec![t1, t2, t3, t4]);
 
-        let trees_t = [&translated_config.forest[0], &translated_config.forest[1], &translated_config.forest[2], &translated_config.forest[3]];
+        let trees_t = [
+            &translated_config.forest[0],
+            &translated_config.forest[1],
+            &translated_config.forest[2],
+            &translated_config.forest[3],
+        ];
         let mut brute_force_geo_t = false;
         let mut brute_force_robust_t = false;
         for i in 0..trees_t.len() {

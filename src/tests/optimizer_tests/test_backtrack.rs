@@ -16,14 +16,10 @@ mod tests {
         let max_steps = 10;
         let step_size = 0.1;
 
-        // 1. Manually initialize buffer
+        // 1. Build an initial square paving as input.
         let config_pattern = init_config_pattern();
         let mut config_buffer = Configuration::default();
 
-        // Fill buffer using Paving (mimic what was likely intended or done before)
-        // The old test called `backtracking.initialize(&config_pattern, nb_trees, PRECISION);`
-        // We can replicate initialization logic: pave optimal square then split?
-        // Or just pave something simple.
         let mut paving = Paving::new(nb_trees, PRECISION);
         let mut scratch_config = Configuration::default();
         let mut tree_buffer = Vec::new();

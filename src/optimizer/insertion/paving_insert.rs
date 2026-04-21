@@ -135,7 +135,7 @@ impl<O: Optimizer<f64>> InsertionStrategy for SymTwoTreePavingInsertionStrategy<
         let dy = best_params[1];
         let pattern_config =
             Paving::create_initial_pattern_config((angle, angle + 180.0), dy, PRECISION);
-        let nb_patterns_to_add = (nb_trees_to_add + 1) / 2;
+        let nb_patterns_to_add = nb_trees_to_add.div_ceil(2);
 
         if base_config.forest.is_empty() {
             self.paving.pave_optimal_square(
@@ -214,7 +214,7 @@ impl<O: Optimizer<f64>> InsertionStrategy for ASymTwoTreePavingInsertionStrategy
 
         let pattern_config =
             Paving::create_initial_pattern_config((angle1, angle2 + 180.0), dy, PRECISION);
-        let nb_patterns_to_add = (nb_trees_to_add + 1) / 2;
+        let nb_patterns_to_add = nb_trees_to_add.div_ceil(2);
 
         if base_config.forest.is_empty() {
             self.paving.pave_optimal_square(

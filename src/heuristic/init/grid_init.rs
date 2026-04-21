@@ -20,7 +20,11 @@ impl Initializer for GridInitializer {
             let y = row as f64 * spacing - offset;
 
             // Alternate orientation for better packing potential?
-            let angle = if (row + col) % 2 == 0 { 0.0 } else { 180.0 };
+            let angle = if (row + col).is_multiple_of(2) {
+                0.0
+            } else {
+                180.0
+            };
 
             forest.push(ChristmasTree::new(x, y, angle));
         }

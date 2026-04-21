@@ -26,7 +26,7 @@ impl Neighborhood for RotateSingleTree {
         }
 
         let idx = rng.random_range(0..config.forest.len());
-        let tree = config.forest[idx].clone();
+        let tree = config.forest[idx];
 
         // Try small rotations
         for _ in 0..self.max_iterations {

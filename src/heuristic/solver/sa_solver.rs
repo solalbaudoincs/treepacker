@@ -10,8 +10,8 @@ use crate::eval::Evaluator;
 use crate::heuristic::heuristics::{Heuristic, SimulatedAnnealing};
 use crate::heuristic::init::Initializer;
 use crate::heuristic::neighborhood::Neighborhood;
-use crate::prelude::Configuration;
 use crate::log_info;
+use crate::prelude::Configuration;
 
 use super::Solver;
 
@@ -19,9 +19,7 @@ pub struct SimulatedAnnealingSolver {
     pub max_iterations: usize,
 }
 
-impl<N: Neighborhood + Send + Sync, I: Initializer> Solver<N, I>
-    for SimulatedAnnealingSolver
-{
+impl<N: Neighborhood + Send + Sync, I: Initializer> Solver<N, I> for SimulatedAnnealingSolver {
     fn solve<E: Evaluator>(&mut self, neighborhood: N) -> Vec<Configuration> {
         log_info!("Starting Simulated Annealing Solver...");
         let iterations = (1..201).collect::<Vec<_>>();
@@ -36,7 +34,7 @@ impl<N: Neighborhood + Send + Sync, I: Initializer> Solver<N, I>
         let solutions: Vec<Configuration> = iterations
             .par_iter()
             .map(|&n| {
-                let config = I::initialize(n as usize);
+                let config = I::initialize(n);
                 let mut heuristic = SimulatedAnnealing::new(
                     3.0,  // initial_temperature
                     10.0, // acceptance_probability_factor
@@ -48,8 +46,8 @@ impl<N: Neighborhood + Send + Sync, I: Initializer> Solver<N, I>
                     neighborhood.clone(),
                     StdRng::from_os_rng(), // Different seed per iteration
                 );
-                let mut config = heuristic.run::<E>(config);
-                let score = E::evaluate(&mut config);
+                let config = heuristic.run::<E>(config);
+                let score = E::evaluate(&config);
                 {
                     let mut scores_locked = scores.lock().unwrap();
                     scores_locked[n - 1] = score;

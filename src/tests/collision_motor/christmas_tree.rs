@@ -40,8 +40,8 @@ mod tests {
         );
     }
 
-    // Cette configuration est detectée par intersects comme une instersection mais apparaît
-    // quand même dans la submission.
+    // Regression case: this pair used to be accepted by the submission
+    // pipeline while `geo::Intersects` still flags it as overlapping.
     #[test]
     fn test_user_debug_collision() {
         let t1 = ChristmasTree::new(0.284657, 0.715879, 19.893812);

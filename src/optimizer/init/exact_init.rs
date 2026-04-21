@@ -18,7 +18,7 @@ impl<O: Optimizer<f64>> Initializer for ExactInit<O> {
         nb_trees: usize,
         objective: &mut Self::Obj,
         config: &mut Configuration,
-    ) -> () {
+    ) {
         let (best_params, _) = self
             .optimizer
             .optimize::<Self::E, Self::Obj>(&self.ranges[..], objective);

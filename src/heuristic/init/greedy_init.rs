@@ -51,7 +51,7 @@ impl Initializer for GreedyInitializer {
                 if !collision {
                     // Calculate new area
                     let mut temp_forest = forest.clone();
-                    temp_forest.push(new_tree.clone());
+                    temp_forest.push(new_tree);
                     let area = fast_bbox_area(&temp_forest);
 
                     if area < min_added_area {

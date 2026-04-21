@@ -122,7 +122,7 @@ impl PavingOptimalSplitSize2Sym {
         let mut paving = Paving::new(nb_trees_to_add, PRECISION);
         ctx.clone_from(base_config);
 
-        let nb_patterns_to_add = (nb_trees_to_add + 1) / 2;
+        let nb_patterns_to_add = nb_trees_to_add.div_ceil(2);
 
         if ctx.forest.is_empty() {
             paving.pave_optimal_square(&pattern_config, ctx, scratch_config, tree_buffer);
@@ -220,7 +220,7 @@ impl PavingOptimalSplitSize2ASym {
 
         ctx.clone_from(base_config);
 
-        let nb_patterns_to_add = (nb_trees_to_add + 1) / 2;
+        let nb_patterns_to_add = nb_trees_to_add.div_ceil(2);
 
         if base_config.forest.is_empty() {
             paving.pave_optimal_square(&pattern_config, ctx, scratch_config, tree_buffer);

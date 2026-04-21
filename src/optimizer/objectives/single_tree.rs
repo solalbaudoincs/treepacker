@@ -32,8 +32,7 @@ impl SingleTreeLineObjective {
 
         paving.pave_line(&config, ctx, tree_buffer);
 
-        let score = E::evaluate(ctx);
-        score
+        E::evaluate(ctx)
     }
 }
 

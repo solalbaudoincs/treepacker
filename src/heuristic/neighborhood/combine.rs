@@ -1,6 +1,6 @@
 use super::{Neighborhood, NeighborhoodRegistry};
-use crate::prelude::Configuration;
 use crate::log_info;
+use crate::prelude::Configuration;
 use rand::Rng;
 
 #[derive(Clone)]

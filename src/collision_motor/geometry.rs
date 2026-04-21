@@ -22,7 +22,9 @@ fn segments_intersect(a1: Coord<f64>, a2: Coord<f64>, b1: Coord<f64>, b2: Coord<
     let o4 = orient(b1, b2, a2);
 
     // Proper intersection.
-    if (o1 > EPS && o2 < -EPS || o1 < -EPS && o2 > EPS) && (o3 > EPS && o4 < -EPS || o3 < -EPS && o4 > EPS) {
+    if (o1 > EPS && o2 < -EPS || o1 < -EPS && o2 > EPS)
+        && (o3 > EPS && o4 < -EPS || o3 < -EPS && o4 > EPS)
+    {
         return true;
     }
 
@@ -108,15 +110,15 @@ pub fn polygons_intersect(a: &Polygon<f64>, b: &Polygon<f64>) -> bool {
     }
 
     // 2) Containment: one polygon completely inside the other.
-    if let Some(p) = ac.first().copied() {
-        if point_in_polygon(p, b) {
-            return true;
-        }
+    if let Some(p) = ac.first().copied()
+        && point_in_polygon(p, b)
+    {
+        return true;
     }
-    if let Some(p) = bc.first().copied() {
-        if point_in_polygon(p, a) {
-            return true;
-        }
+    if let Some(p) = bc.first().copied()
+        && point_in_polygon(p, a)
+    {
+        return true;
     }
 
     false

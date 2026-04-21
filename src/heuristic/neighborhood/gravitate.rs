@@ -11,7 +11,7 @@ pub struct Gravitate {
 impl Neighborhood for Gravitate {
     fn get_neighbor(&mut self, config: &mut Configuration, rng: &mut StdRng) {
         let idx = rng.random_range(0..config.forest.len());
-        let tree = config.forest[idx].clone();
+        let tree = config.forest[idx];
 
         // Vector towards origin
         let dx = 0.0 - tree.center_x;
@@ -30,7 +30,6 @@ impl Neighborhood for Gravitate {
                 tree.center_y + move_y,
                 tree.angle,
             );
-
 
             if config.has_any_collision() {
                 // Revert

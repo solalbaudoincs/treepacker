@@ -39,7 +39,7 @@ where
             .expect("Bayesian pool type mismatch: expected Vec<O::Context>");
 
         if pool_guard.len() < x.nrows() {
-            pool_guard.resize_with(x.nrows(), || O::Context::default());
+            pool_guard.resize_with(x.nrows(), O::Context::default);
         }
 
         // 3. Parallel Evaluation

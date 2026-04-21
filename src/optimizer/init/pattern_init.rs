@@ -22,13 +22,13 @@ impl<O: Optimizer<f64>> Initializer for SymPatternInit<O> {
         nb_trees: usize,
         objective: &mut Self::Obj,
         config: &mut Configuration,
-    ) -> () {
+    ) {
         let mut initial_cols = vec![0; self.nb_separators];
         let mut initial_rows = vec![0; self.nb_separators];
 
         if self.nb_separators > 0 {
             // Distribute nb_trees among separators roughly equal
-            let total_slots = (nb_trees + 1) / 2;
+            let total_slots = nb_trees.div_ceil(2);
             let slots_per_pattern = total_slots / self.nb_separators;
             let mut remainder = total_slots % self.nb_separators;
 
@@ -143,7 +143,7 @@ impl<O: Optimizer<f64>> Initializer for ASymPatternInit<O> {
         nb_trees: usize,
         objective: &mut Self::Obj,
         config: &mut Configuration,
-    ) -> () {
+    ) {
         let total_patterns: usize = self
             .nb_cols
             .iter()
