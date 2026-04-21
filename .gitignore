@@ -1,11 +1,8 @@
 /target
-.vscode/settings.json
-submissions/
-submissions_cache
-.ruff_cache
 .vscode
+submissions/
+submissions_cache/
 submission_cache.pkl
-.venv
 *.csv
 *.png
 *.txt
