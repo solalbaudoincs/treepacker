@@ -9,7 +9,7 @@ forme de sapin dans le plus petit carré englobant axis-aligned possible,
 pour tout `N` de `2` à `201`.
 
 On est [Solal Baudoin](https://github.com/solalbaudoincs) et
-[Enzo Regna](https://github.com/EnzoRegna). On s'était bien amusés
+[Enzo Regna](https://github.com/NzoCs). On s'était bien amusés
 plus tôt cette année sur un projet combinatoire similaire — le
 [solver TSPTW](https://github.com/solalbaudoincs/tsptw) — et on
 voulait voir jusqu'où on pouvait aller sur un challenge de packing

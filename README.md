@@ -8,7 +8,7 @@ polygons into the smallest possible axis-aligned bounding square, for
 every `N` from `2` to `201`.
 
 We are [Solal Baudoin](https://github.com/solalbaudoincs) and
-[Enzo Regna](https://github.com/EnzoRegna). We had fun with a similar
+[Enzo Regna](https://github.com/NzoCs). We had fun with a similar
 combinatorial project earlier this year — the
 [TSPTW solver](https://github.com/solalbaudoincs/tsptw) — and wanted
 to see how far we could get on a packing challenge with the same
